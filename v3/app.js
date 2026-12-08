@@ -1,7 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const REGISTRATION_URL = 'https://cosmic-creponne-cb49f8.netlify.app/';
-function openRegistration(){ window.location.assign(REGISTRATION_URL); }
 const ico = name => `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
 const pic = (i) => `assets/sample-${((i+4)%4)+1}.webp`;
 const choices = [
@@ -16,8 +15,8 @@ const choices = [
 ];
 const banners = [
   ["Program I'dad",'Menuju Al-Azhar Kairo','Persiapan intensif satu tahun.',0],
-  ['Fasilitas Santri','SPP Bulanan Gratis','Asrama dan makan disediakan.',2],
-  ['Kurikulum','5 Pilar Pembinaan','Dari bahasa Arab hingga adab.',1],
+  ['Fasilitas Santri','SPP Bulanan Gratis','Asrama dan makan disediakan.',1],
+  ['Kurikulum','5 Pilar Pembinaan','Dari bahasa Arab hingga adab.',2],
   ['Persiapan Seleksi','Cek Syarat Masuk','Untuk kelas 12 dan lulusan sederajat.',3]
 ];
 const cards = [
@@ -64,95 +63,283 @@ descriptions['Berapa Biaya SPP?']=descriptions['SPP Bulanan Gratis'];
 descriptions['Apa yang Tidak Ditanggung?']=descriptions['Kitab dan Modul'];
 descriptions['Berapa Lama Program?']=descriptions['Persiapan Satu Tahun'];
 descriptions['Bagaimana Cara Mendaftar?']=descriptions['Informasi Pendaftaran'];
-const details=$('details');
-function show(title,body){
-  $('detail-title').textContent=title;
-  $('detail-body').textContent=body;
-  const note=$('detail-note');
-  note.replaceChildren();
-  if(title==='Kontak Panitia'||title==='Informasi Pendaftaran'||title==='Bagaimana Cara Mendaftar?'){
-    const link=document.createElement('a');
-    link.textContent=title==='Kontak Panitia'?'Buka WhatsApp Panitia':'Buka Formulir Pendaftaran';
-    link.href=title==='Kontak Panitia'?'https://wa.me/628211500319':REGISTRATION_URL;
-    link.target='_blank';link.rel='noopener noreferrer';
-    note.append(link);
-  }else{
-    note.textContent='Sumber: situs Pesantren Agro Bunyanun Marshush.';
-  }
-  if(!details.open)details.showModal();
-}
-function opt(title){return descriptions[title]||choices.find(c=>c[0]===title)?.[3]||'Informasi Program Persiapan Kuliah Al-Azhar, Pesantren Agro Bunyanun Marshush.'}
-const track=$('banner-track');
-track.innerHTML=banners.map(([k,t,d,i],n)=>`<button type="button" class="banner" data-title="${t}" data-desc="${opt(t)}"><img src="${pic(i)}" alt="" ${n?'loading="lazy"':''}><span class="banner-copy"><small>${k}</small><strong>${t}</strong><em>${d}</em></span></button>`).join('');
-$('dots').innerHTML=banners.map((v,i)=>`<button type="button" aria-label="Ke slide ${i+1}" aria-current="${i===0}"></button>`).join('');
-let slide=0, manualUntil=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-function go(i, user=false){
-  if(user) manualUntil=Date.now()+8500;
-  track.scrollTo({left:track.clientWidth*((i+4)%4),behavior:reduced.matches?'instant':'smooth'});
+const track=$('banner-track'),scroller=$('scroller'),drawer=$('drawer'),view=$('page-view');
+const slidePic=i=>`assets/banner-${i+1}.webp`;
+const wa='https://wa.me/628211500319';
+const clean=q=>q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const slug=q=>clean(q).replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const detail=t=>`#detail/${slug(t)}`;
+const catalog=[
+  {key:'pilar',title:cards[0][0],items:cards[0].slice(1),image:2,note:'Lima fokus pembinaan selama satu tahun Program I’dad.'},
+  {key:'program',title:cards[1][0],items:cards[1].slice(1),image:0,note:'Kenali tujuan program, lingkungan asrama, dan cara pembinaannya.'},
+  {key:'fasilitas',title:cards[2][0],items:cards[2].slice(1),image:1,note:'Lihat yang disediakan selama program dan yang perlu disiapkan santri.'},
+  {key:'syarat',title:cards[3][0],items:cards[3].slice(1),image:3,note:'Periksa kelayakan awal sebelum membuka formulir pendaftaran.'},
+  {key:'beasiswa',title:cards[4][0],items:cards[4].slice(1),image:0,note:'Rekomendasi tidak menjamin penerimaan universitas atau pendanaan di Mesir.'},
+  {key:'faq',title:cards[5][0],items:cards[5].slice(1),image:3,note:'Jawaban singkat tentang biaya, durasi, dan alur pendaftaran.'}
+];
+const topics=new Map();
+for(const group of catalog)for(const t of group.items)topics.set(slug(t), {t,group,desc:descriptions[t]||choices.find(c=>c[0]===t)?.[3]});
+for(const t of ['Profil Pesantren','Kontak Panitia'])topics.set(slug(t),{t,desc:descriptions[t]});
+const byGroup=key=>catalog.find(x=>x.key===key);
+const toGroup=key=>`#jelajah/${key}`;
+const categoryLinks=['#jelajah/program',detail('Bahasa Arab'),detail('Tahfizh'),detail('Kitab Kuning'),detail('Ilmu Alat'),'#jelajah/fasilitas','#jelajah/beasiswa','#jelajah/syarat'];
+const thumb=(src,alt='')=>`<img src="${src}" loading="lazy" decoding="async" alt="${alt}">`;
+function getSlide(i,clone=false){
+ const [k,t,d,art]=banners[i];
+ const href=['#jelajah/program','#jelajah/fasilitas','#jelajah/pilar','#jelajah/syarat'][i];
+ return `<a class="banner banner-${art}" data-real="${i}" ${clone?'aria-hidden="true" tabindex="-1"':'aria-label="'+t+'"'} href="${href}" draggable="false">${thumb(slidePic(art))}<span class="banner-copy"><small>${k}</small><strong>${t}</strong><em>${d}</em></span></a>`;
+}
+const count=banners.length;
+track.innerHTML=getSlide(count-1,true)+banners.map((_,i)=>getSlide(i)).join('')+getSlide(0,true);
+$('dots').innerHTML=banners.map((_,i)=>`<button type="button" aria-label="Ke slide ${i+1}" aria-current="${i===0}" data-dot="${i}"></button>`).join('');
+const dots=[...$('dots').children],auto=$('autoplay');
+let physical=1,logical=0, settleTimer=0,holdUntil=0,paused=reduced.matches,dragging=false,blockClickUntil=0;
+const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
+const markDot=i=>{
+ if(i===logical)return;
+ logical=i; dots.forEach((d,j)=>d.setAttribute('aria-current',String(i===j)));
+};
+const trackWidth=()=>Math.max(1,track.clientWidth);
+function moveSlide(index,manual=false,instant=false){
+ physical=limit(index,0,count+1);
+ if(manual)holdUntil=performance.now()+8500;
+ track.scrollTo({left:physical*trackWidth(),behavior:instant||reduced.matches?'instant':'smooth'});
+ if(instant)markDot((physical+count-1)%count);
+}
+function finishSlide(){
+ if(dragging)return;
+ const at=limit(Math.round(track.scrollLeft/trackWidth()),0,count+1);
+ if(at===0||at===count+1)moveSlide(at===0?count:1,false,true);
+ else{physical=at;markDot(at-1);}
+}
+function advance(by,user){
+ finishSlide();moveSlide(physical+by,user);
 }
 track.addEventListener('scroll',()=>{
- const n=Math.min(3,Math.round(track.scrollLeft/Math.max(1,track.clientWidth)));
- if(n!==slide){slide=n;[...$('dots').children].forEach((el,i)=>el.setAttribute('aria-current',String(i===slide)))}
+ const at=limit(Math.round(track.scrollLeft/trackWidth()),0,count+1);
+ markDot((at+count-1)%count);
+ clearTimeout(settleTimer);settleTimer=setTimeout(finishSlide,190);
 },{passive:true});
-[...$('dots').children].forEach((e,i)=>e.onclick=()=>go(i,true));
-track.addEventListener('pointerdown',()=>manualUntil=Date.now()+8500,{passive:true});
-track.addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();go(slide+(e.key==='ArrowRight'?1:-1),true);}});
-setInterval(()=>{if(!reduced.matches&&!document.hidden&&!details.open&&document.body.classList.contains('past-intro')&&Date.now()>manualUntil&&!track.matches(':hover,:focus-within'))go(slide+1)},4700);
-$('categories').innerHTML=choices.map(([t,i,c,d])=>`<button type="button" data-title="${t}" data-desc="${d}"><span class="category-icon" style="--icon:${c}">${ico(i)}</span>${t}</button>`).join('');
-const head=(title,more=false)=>`<div class="section-title"><h2>${title}</h2>${more?`<button class="textlink" type="button" data-title="${title}">Lihat Semua</button>`:''}</div>`;
-const carousel=(items,kind)=>`<div class="rail" tabindex="0" aria-label="Geser untuk melihat lebih banyak">${items.map((t,i)=>`<article class="tile">${kind==='video'?`<div class="video-thumb" style="background-image:url(${pic(i)})">${ico('book-open')}</div>`:`<img src="${pic(i)}" loading="lazy" alt="">`}${kind==='program'?`<span class="tag">Pilar ${i+1}</span>`:''}<div class="tile-body"><h3>${t}</h3>${kind==='program'?`<p class="stats">Kurikulum <b>Program I'dad</b></p>`:kind==='news'?'<p>Pesantren Agro Bunyanun Marshush</p>':''}<button type="button" class="${kind==='program'?'tile-action':'textlink'}" data-title="${t}">${kind==='video'?'Baca Jawaban':kind==='program'?'Lihat Program':'Baca selengkapnya'}</button></div></article>`).join('')}</div>`;
-const news=items=>items.map((t,i)=>`<button type="button" class="news-row" data-title="${t}"><img src="${pic(i)}" loading="lazy" alt=""><span><strong>${t}</strong><small>Program Persiapan Al-Azhar</small></span></button>`).join('');
+track.addEventListener('scrollend',finishSlide);
+dots.forEach((d,i)=>d.onclick=()=>{finishSlide();moveSlide(i+1,true);});
+track.addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();advance(e.key==='ArrowRight'?1:-1,true);}});
+track.addEventListener('pointerdown',()=>holdUntil=performance.now()+8500,{passive:true});
+let drag=null;
+track.addEventListener('dragstart',e=>e.preventDefault());
+track.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='mouse'||e.button!==0)return;
+ drag={id:e.pointerId,x:e.clientX,from:track.scrollLeft,idx:Math.round(track.scrollLeft/trackWidth())};
+});
+track.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ if(!e.buttons){drag=null;dragging=false;track.classList.remove('is-dragging');finishSlide();return;}
+ if(Math.abs(e.clientX-drag.x)<7&&!dragging)return;
+ if(!dragging){
+  dragging=true;track.classList.add('is-dragging');
+  track.setPointerCapture(e.pointerId);
+ }
+ track.scrollLeft=drag.from+drag.x-e.clientX;
+});
+function endDrag(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ const d=drag;drag=null;
+ if(!dragging)return;
+ dragging=false;track.classList.remove('is-dragging');
+ const dx=e.clientX-d.x;
+ blockClickUntil=performance.now()+350;
+ const approximate=Math.round(track.scrollLeft/trackWidth());
+ const next=Math.abs(dx)>=38&&approximate===d.idx?d.idx+(dx<0?1:-1):approximate;
+ moveSlide(next,true);
+}
+track.addEventListener('pointerup',endDrag);
+track.addEventListener('pointercancel',endDrag);
+track.addEventListener('pointerleave',()=>{if(!dragging)drag=null;});
+track.addEventListener('click',e=>{if(performance.now()<blockClickUntil){e.preventDefault();e.stopPropagation();}},true);
+function syncAuto(){auto.textContent=paused?'Putar':'Jeda';auto.setAttribute('aria-label',paused?'Putar banner otomatis':'Jeda pergantian banner');}
+auto.onclick=()=>{paused=!paused;syncAuto();holdUntil=performance.now()+4000;};
+reduced.addEventListener('change',e=>{if(e.matches)paused=true;syncAuto();});
+syncAuto();
+requestAnimationFrame(()=>moveSlide(1,false,true));
+setInterval(()=>{
+ const r=track.getBoundingClientRect();
+ if(!paused&&!document.hidden&&view.hidden&&!drawer.open&&!dragging&&!track.matches(':hover,:focus-within')&&r.bottom>50&&r.top<innerHeight*.82&&performance.now()>holdUntil)advance(1,false);
+},4800);
+
+$('categories').innerHTML=choices.map(([t,i,c],n)=>`<a href="${categoryLinks[n]}"><span class="category-icon" style="--icon:${c}">${ico(i)}</span>${t}</a>`).join('');
+const header=(group,label=group.title)=>`<div class="section-title"><h2>${label}</h2><a class="textlink" href="${toGroup(group.key)}">Lihat Semua</a></div>`;
+const wide=group=>`<a class="wide-btn" href="${toGroup(group.key)}">Lihat ${group.title}</a>`;
+const posterChoice={
+ 'Persiapan Satu Tahun':0,'Lingkungan Pesantren':1,'Pendampingan Intensif':2,'Persiapan Kuliah di Mesir':3,
+ 'Bahasa Arab':2,'Ilmu Alat':3,'Kitab Kuning':2,'Tahfizh':1,'Akhlak & Kepribadian':0,
+ 'SPP Bulanan Gratis':0,'Asrama Santri':1,'Konsumsi Harian':1,'Kitab dan Modul':2
+};
+const artFor=(t,group,i)=>slidePic(posterChoice[t]??((group.image+i)%4));
+const cardRail=(g,kind)=>`<div class="rail" tabindex="0" aria-label="Geser ${g.title}">${g.items.map((t,i)=>`<article class="tile ${kind==='program'?'pillar-card':''}"><a class="tile-open" href="${detail(t)}">${thumb(artFor(t,g,i))}${kind==='program'?`<span class="tag">Pilar ${i+1}</span>`:''}<div class="tile-body"><h3>${t}</h3><span class="${kind==='program'?'tile-action':'textlink'}">${kind==='program'?'Lihat Program':'Baca selengkapnya'}</span></div></a></article>`).join('')}</div>`;
+const textRows=g=>g.items.map((t,i)=>`<a class="news-row" href="${detail(t)}">${thumb(artFor(t,g,i))}<span><strong>${t}</strong><small>${g.title}</small></span></a>`).join('');
+const faqRows=byGroup('faq').items.map(t=>`<a class="faq-row" href="${detail(t)}">${ico('info')}<span>${t}</span>${ico('arrow-right')}</a>`).join('');
+const pg=byGroup('program'),cur=byGroup('pilar'),f=byGroup('fasilitas'),sr=byGroup('syarat'),g=byGroup('beasiswa'),fq=byGroup('faq');
 $('sections').innerHTML=
-`<section class="section" id="kisah">${head(cards[1][0],true)}${carousel(cards[1].slice(1),'news')}</section>
-<section class="section" id="program">${head(cards[0][0])}${carousel(cards[0].slice(1),'program')}<button type="button" class="wide-btn" data-title="5 Pilar Pembinaan">Tentang Lima Pilar</button></section>
-<section class="section" id="berita">${head(cards[2][0])}${news(cards[2].slice(1))}<button type="button" class="wide-btn" data-title="Fasilitas">Lihat Informasi Fasilitas</button></section>
-<section class="section" id="artikel">${head(cards[3][0])}${news(cards[3].slice(1))}<button type="button" class="wide-btn" data-title="Syarat Calon Santri">Lihat Semua Syarat</button></section>
-<section class="section" id="kemitraan">${head('Kualifikasi Beasiswa')}<div class="feature"><img src="${pic(1)}" loading="lazy" alt=""><div><h3>Jalur Rekomendasi ke Al-Azhar</h3><p>Rekomendasi dinilai selama pembinaan. Tidak menjamin beasiswa atau kelulusan seleksi di Mesir.</p><button type="button" data-title="Kualifikasi Beasiswa">Lihat Kualifikasi</button></div></div></section>
-<section class="section" id="kabar-mitra">${head(cards[4][0],true)}${carousel(cards[4].slice(1),'news')}</section>
-<section class="section" id="video">${head(cards[5][0],true)}${carousel(cards[5].slice(1),'video')}</section>
-<section class="section" id="cerita">${head('Visi dan Nilai Pesantren')}<div class="rail" tabindex="0" aria-label="Visi dan nilai pesantren">${[['Visi','Mencetak satu juta penghafal Al-Qur’an dan seribu ulama.'],['Keutamaan Ilmu','Dalam hadis riwayat Muslim, Allah memudahkan jalan menuju surga bagi orang yang menempuh jalan untuk mencari ilmu.']].map(([label,t],i)=>`<div class="tile note"><strong><span class="avatar">${i+1}</span>${label}</strong><p>${t}</p></div>`).join('')}</div></section>
-<section id="syarat" class="section">${head('Informasi Pendaftaran')}<div class="app-box">${ico('graduation-cap')}<h3>Program Persiapan Kuliah</h3><p>Untuk kelas 12 dan lulusan SMA, MA, SMK, atau sederajat.</p><button type="button" id="apply-now">Isi Formulir Pendaftaran</button></div></section>`;
-const drawer=$('drawer');
-$('drawer-links').innerHTML=[['Beranda','#beranda'],['Profil Pesantren','#kontak'],['Program','#program'],['Tentang Program','#kisah'],['Fasilitas','#berita'],['Syarat Calon Santri','#artikel'],['Kualifikasi Beasiswa','#kemitraan'],['Pertanyaan Umum','#video'],['Syarat Pendaftaran','#syarat'],['Kontak','#kontak']].map(([t,u])=>`<a href="${u}">${t}</a>`).join('');
-const scroller=$('scroller');
+`<section class="section" id="kisah">${header(pg)}${cardRail(pg,'story')}</section>
+<section class="section" id="program">${header(cur)}${cardRail(cur,'program')}${wide(cur)}</section>
+<section class="section" id="berita">${header(f)}${textRows(f)}</section>
+<section class="section" id="artikel">${header(sr)}${textRows(sr)}</section>
+<section class="section" id="kemitraan">${header(g,'Kualifikasi Beasiswa')}<div class="feature">${thumb(slidePic(0))}<div><h3>Jalur Rekomendasi ke Al-Azhar</h3><p>Penilaian berlangsung selama pembinaan. Rekomendasi bukan jaminan diterima atau mendapat beasiswa.</p><a class="feature-link" href="${toGroup('beasiswa')}">Lihat Kriteria</a></div></div></section>
+<section class="section" id="video">${header(fq)}<div class="faq-rows">${faqRows}</div></section>
+<section class="section" id="cerita"><div class="section-title"><h2>Visi Pesantren</h2></div><div class="vision"><p>Mencetak satu juta penghafal Al-Qur’an dan seribu ulama.</p><a class="textlink" href="${detail('Profil Pesantren')}">Profil Pesantren</a></div></section>
+<section id="syarat" class="section"><div class="section-title"><h2>Informasi Pendaftaran</h2></div><div class="app-box">${ico('graduation-cap')}<h3>Program Persiapan Kuliah</h3><p>Untuk kelas 12 dan lulusan SMA, MA, SMK, atau sederajat.</p><a class="app-link" id="apply-now" href="${REGISTRATION_URL}">Isi Formulir Pendaftaran</a></div></section>`;
+$('drawer-links').innerHTML=[
+ ['Beranda','#beranda'],['Profil Pesantren',detail('Profil Pesantren')],['Tentang Program',toGroup('program')],['5 Pilar Pembinaan',toGroup('pilar')],['Fasilitas',toGroup('fasilitas')],['Syarat Calon Santri',toGroup('syarat')],['Kualifikasi Beasiswa',toGroup('beasiswa')],['Pertanyaan Umum',toGroup('faq')],['Kontak Panitia',detail('Kontak Panitia')]
+].map(([t,u])=>`<a href="${u}">${t}</a>`).join('');
+
+let raf=0;
+const body=document.body;
+const clamped=n=>Math.max(0,Math.min(1,n));
+function motion(){
+ raf=0;
+ const y=Math.max(0,scroller.scrollTop);
+ const size=Math.max(1,scroller.clientHeight);
+ const p=y/size, narrow=innerWidth<=600;
+ const fade=clamped((p-.018)/.20), blend=fade*fade*(3-2*fade);
+ const hump=Math.max(0,1-Math.abs(p-.21)/.18);
+ body.style.setProperty('--hero-show',reduced.matches?(p<.20?'1':'0'):String(1-blend));
+ body.style.setProperty('--cue-show',reduced.matches?(p<.38?'1':'0'):String(clamped((.40-p)/.23)));
+ body.style.setProperty('--cue-visibility',p<.40?'visible':'hidden');
+ body.style.setProperty('--stage-show',reduced.matches?(p<.20?'0':'1'):String(clamped(p/.095)));
+ body.style.setProperty('--scene-blur',reduced.matches?'0px':(hump*10.4).toFixed(2)+'px');
+ body.style.setProperty('--scene-scale',reduced.matches?'1':String(1+hump*.025));
+ body.style.setProperty('--scene-shift',reduced.matches?'0px':(-Math.min(y*.11,31)).toFixed(1)+'px');
+ const past=p>(narrow?.29:.14);
+ body.classList.toggle('past-intro',past);
+ $('dock').hidden=!past;
+}
+function queueMotion(){if(!raf)raf=requestAnimationFrame(motion);}
+scroller.addEventListener('scroll',queueMotion,{passive:true});
+window.addEventListener('resize',()=>{queueMotion();moveSlide(logical+1,false,true);},{passive:true});
+reduced.addEventListener('change',queueMotion);
 function jump(id){
- const t=document.querySelector(id);
+ const t=document.getElementById(id.slice(1));
  if(!t)return;
- const y=t.getBoundingClientRect().top+scroller.scrollTop-(id==='#intro'?0:50);
- scroller.scrollTo({top:y,behavior:reduced.matches?'instant':'smooth'});
+ const dest=id==='#beranda'?$('search-start'):t;
+ scroller.scrollTo({top:Math.max(0,dest.getBoundingClientRect().top+scroller.scrollTop-(id==='#intro'?0:54)),behavior:reduced.matches?'instant':'smooth'});
 }
-function dockState(){
- const state=$('intro').getBoundingClientRect().bottom < innerHeight*.63;
- document.body.classList.toggle('past-intro',state);
- $('dock').hidden=!state;
-}
-scroller.addEventListener('scroll',dockState,{passive:true});
-window.addEventListener('resize',dockState,{passive:true});
-window.addEventListener('pageshow',dockState,{passive:true});
-document.querySelector('.swipe').onclick=()=> jump('#beranda');
+document.querySelector('.swipe').onclick=()=>jump('#beranda');
 $('menu').onclick=()=>{drawer.showModal();$('menu').setAttribute('aria-expanded','true');};
 drawer.addEventListener('close',()=>$('menu').setAttribute('aria-expanded','false'));
-$('primary').onclick=openRegistration;
-$('apply-now').onclick=openRegistration;
-$('about').onclick=()=>show('Profil Pesantren',opt('Profil Pesantren'));
-$('help').onclick=()=>show('Kontak Panitia',opt('Kontak Panitia'));
+
+const historyKey='bunyanV31';
+const viewTitle=$('view-title'),viewBody=$('view-body');
+const homeUI=[document.querySelector('.top'),scroller,$('dock'),$('help')];
+const routeFrom=()=>/^#(cari|jelajah\/[a-z0-9-]+|detail\/[a-z0-9-]+)$/.test(location.hash)?location.hash:'';
+const locBase=()=>location.pathname+location.search;
+const tabsState=()=>history.state?.[historyKey] ? history.state : {[historyKey]:true,depth:0,homeY:0,viewY:0,q:''};
+let route='',lastHomeTrigger=null;
+const actionsFor=t=>{
+ if(t==='Kontak Panitia')return `<a class="view-action" href="${wa}">Hubungi Panitia di WhatsApp</a>`;
+ if(t==='Bagaimana Cara Mendaftar?')return `<a class="view-action" href="${REGISTRATION_URL}">Isi Formulir Pendaftaran</a>`;
+ return '';
+};
+const listItem=item=>`<a class="view-result" href="${detail(item.t)}"><div><strong>${item.t}</strong><small>${item.group?.title||'Informasi Pesantren'}</small></div>${ico('arrow-right')}</a>`;
+const searchTags=['Bahasa Arab','Biaya','Syarat','Beasiswa','Tahfizh'];
+function matchTopic(item,words){
+ const aliases={Biaya:'spp kitab modul biaya',Syarat:'syarat masuk kelas 12 lulusan pendaftaran',Beasiswa:'rekomendasi beasiswa'};
+ const hay=clean([item.t,item.desc,item.group?.title,item.group?.key].filter(Boolean).join(' '));
+ const q=clean(words.trim());
+ if(hay.includes(q))return true;
+ return Boolean(aliases[words.trim()]?.split(' ').some(k=>hay.includes(k)));
+}
+function renderSearch(state,focus){
+ viewTitle.textContent='Cari Program';
+ viewBody.innerHTML=`<label class="view-search">${ico('search')}<input id="catalog-search" type="search" inputmode="search" autocomplete="off" placeholder="Cari topik pesantren…" aria-label="Cari topik pesantren"></label><div id="catalog-out"></div><p class="a11y" id="search-count" aria-live="polite"></p>`;
+ const input=$('catalog-search'), results=$('catalog-out'), status=$('search-count');
+ input.value=state.q||'';
+ const paint=()=>{
+  const q=input.value.trim();
+  if(!q){
+   status.textContent='';
+   results.innerHTML=`<div class="search-idle">${ico('search')}<h3>Mulai Pencarian Anda</h3><p>Temukan program, fasilitas, syarat, dan beasiswa.</p><div class="suggestions">${searchTags.map((t,i)=>`<button type="button" data-suggest="${i}">${t}</button>`).join('')}</div></div>`;
+   return;
+  }
+  const found=[...topics.values()].filter(x=>matchTopic(x,q));
+  status.textContent=found.length+' hasil pencarian';
+  if(!found.length){results.innerHTML='<div class="search-idle"><h3>Belum ada hasil</h3><p>Coba kata lain, misalnya Tahfizh, SPP, atau Beasiswa.</p></div>';return;}
+  results.innerHTML=`<h3 class="results-title">Hasil pencarian</h3><div class="view-list">${found.map(listItem).join('')}</div>`;
+ };
+ input.addEventListener('input',()=>{history.replaceState({...tabsState(),q:input.value,viewY:0},'',location.href);view.scrollTop=0;paint();});
+ results.addEventListener('click',e=>{
+  const opt=e.target.closest('[data-suggest]');if(!opt)return;
+  input.value=searchTags[Number(opt.dataset.suggest)];
+  input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true});
+ });
+ paint();
+ if(focus)requestAnimationFrame(()=>input.focus({preventScroll:true}));
+}
+function renderCatalog(key){
+ const g=byGroup(key);
+ if(!g){renderMissing();return;}
+ viewTitle.textContent=g.title;
+ viewBody.innerHTML=`<div class="view-cover">${thumb(slidePic(g.image))}<span>Ilustrasi</span></div><p class="view-summary">${g.note}</p><div class="view-list">${g.items.map(t=>listItem(topics.get(slug(t)))).join('')}</div>${key==='syarat'?'<a class="view-action" href="'+REGISTRATION_URL+'">Isi Formulir Pendaftaran</a>':''}`;
+}
+function renderDetail(key){
+ const item=topics.get(key);
+ if(!item){renderMissing();return;}
+ viewTitle.textContent=item.t;
+ const group=item.group;
+ const cover=group?`<div class="view-cover">${thumb(artFor(item.t,group,group.items.indexOf(item.t)))}<span>Ilustrasi</span></div>`:'';
+ viewBody.innerHTML=`${cover}<article class="view-article"><p>${item.desc||''}</p>${group?'<a class="textlink" href="'+toGroup(group.key)+'">'+group.title+'</a>':''}</article>${actionsFor(item.t)}<p class="view-source">Informasi dari Pesantren Agro Bunyanun Marshush.</p>`;
+}
+function renderMissing(){viewTitle.textContent='Topik tidak ditemukan';viewBody.innerHTML='<p class="view-summary">Buka daftar Pilihan Program untuk melanjutkan.</p><a class="view-action" href="#jelajah/program">Buka Program</a>';}
+function renderRoute(next,{focus=false}={}){
+ const st=tabsState(),wasRoute=route;
+ route=next;
+ view.hidden=!route;
+ homeUI.forEach(x=>x.inert=Boolean(route));
+ body.classList.toggle('view-open',Boolean(route));
+ if(!route){
+  motion();
+  if(wasRoute){scroller.scrollTo({top:st.homeY||0,behavior:'instant'});queueMotion();lastHomeTrigger?.focus({preventScroll:true});}
+  return;
+ }
+ view.scrollTop=0;
+ if(route==='#cari')renderSearch(st,focus);
+ else if(route.startsWith('#jelajah/'))renderCatalog(route.split('/')[1]);
+ else renderDetail(route.split('/')[1]);
+ if(st.viewY)view.scrollTop=st.viewY;
+ if(focus&&route!=='#cari')requestAnimationFrame(()=>viewTitle.focus({preventScroll:true}));
+}
+function go(next,source){
+ if(!next||route===next)return;
+ const st=tabsState();
+ if(!route)lastHomeTrigger=source||null;
+ const saved={...st,homeY:route?st.homeY:scroller.scrollTop,viewY:route?view.scrollTop:0};
+ history.replaceState(saved,'',location.href);
+ history.pushState({[historyKey]:true,depth:(st.depth||0)+1,homeY:saved.homeY,viewY:0,q:''},'',locBase()+next);
+ renderRoute(next,{focus:true});
+}
+function back(){
+ const st=tabsState();
+ if(st.depth>0){history.back();return;}
+ history.replaceState({...st,depth:0,viewY:0},'',locBase());
+ renderRoute('');
+}
+$('view-back').onclick=back;
+$('help').onclick=()=>go(detail('Kontak Panitia'),$('help'));
+window.addEventListener('popstate',()=>renderRoute(routeFrom(),{focus:true}));
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&route){e.preventDefault();back();}});
 document.addEventListener('click',e=>{
- const closer=e.target.closest('.close');
- if(closer)return closer.closest('dialog').close();
- if(e.target===drawer||e.target===details)return e.target.close();
+ const close=e.target.closest('.close');
+ if(close)return close.closest('dialog').close();
+ if(e.target===drawer)return drawer.close();
  const link=e.target.closest('a[href^="#"]');
- if(link){e.preventDefault();if(drawer.open)drawer.close();return jump(link.hash)}
- const button=e.target.closest('[data-title]');
- if(button)show(button.dataset.title,button.dataset.desc||opt(button.dataset.title));
+ if(!link||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ const to=link.getAttribute('href');
+ if(!to)return;
+ e.preventDefault();
+ if(drawer.open)drawer.close();
+ if(/^#(cari|jelajah\/|detail\/)/.test(to))go(to,link.closest('dialog')?$('menu'):link);
+ else if(/^#[a-z0-9-]+$/.test(to))jump(to);
 });
-$('search').addEventListener('input',e=>{
- const query=e.target.value.trim().toLocaleLowerCase('id');
- const results=$('search-results');results.hidden=!query;
- const found=choices.filter(c=>c[0].toLocaleLowerCase('id').includes(query));
- results.replaceChildren(...found.map(c=>{
-  const el=document.createElement('button');el.type='button';el.textContent=c[0];el.dataset.title=c[0];el.dataset.desc=c[3];return el;
- }));
- if(query&&!found.length)results.textContent='Tidak ada topik yang cocok.';
-});
-dockState();
+history.scrollRestoration='manual';
+if(!history.state?.[historyKey])history.replaceState(tabsState(),'',location.href);
+motion();
+renderRoute(routeFrom());

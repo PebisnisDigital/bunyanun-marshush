@@ -22,3 +22,93 @@ dialog{border:0;margin:0;padding:0;background:white;color:var(--ink);box-shadow:
 @media(max-width:920px){.stage-art::after{display:none}}
 @media(max-width:660px){.intro{background-size:cover;background-position:center bottom}.intro-title{top:18.8%;width:min(97%,530px)}.intro-title h1{font-size:clamp(38px,9vw,58px);letter-spacing:-.067em}.intro-title svg{width:100%}.swipe{bottom:6.7%}.help{width:46px;height:46px}.past-intro .help{bottom:91px}}
 @media(min-width:661px) and (max-width:1000px){.intro{background-size:auto 108%}.intro-title{width:76%;top:17.5%}.intro-title h1{font-size:clamp(43px,7.6vw,68px)}}
+
+/* V3.1: fixed layers keep the first gesture tied to the content rise. */
+:root{--hero-show:1;--stage-show:0;--scene-blur:0px;--scene-scale:1;--scene-shift:0px}
+.backdrops,.scene{position:fixed;inset:0;pointer-events:none}
+.backdrops{z-index:0;overflow:hidden;background:#fff}
+.scene{background-position:center bottom;background-size:cover;background-repeat:no-repeat;filter:blur(var(--scene-blur));transform:scale(var(--scene-scale));will-change:opacity}
+.opening-scene{background-image:linear-gradient(0deg,#07234cc9 0%,transparent 28%),url(assets/students.webp);opacity:var(--hero-show);transform:translateY(var(--scene-shift)) scale(var(--scene-scale))}
+.stage-scene{opacity:var(--stage-show);background-position:center;background-image:linear-gradient(0deg,#06234182,transparent 26%),linear-gradient(90deg,#eff7fbaa,#ffffff39 66%,#ffffff6b),url(assets/banner-2.webp)}
+.stage-scene::after{content:"Bunyanun\a Marshush";position:absolute;top:45%;left:4%;color:#126ea3;font-size:clamp(30px,3.4vw,52px);font-weight:800;line-height:.94;letter-spacing:-.055em;white-space:pre}
+main#scroller{position:relative;z-index:1}
+.intro{background:none}
+.intro::after{display:none}
+.intro-title{opacity:var(--hero-show)}
+.swipe{opacity:var(--cue-show,1);visibility:var(--cue-visibility,visible)}
+.stage{padding-top:34px}
+.shell{position:relative}
+.dock:not([hidden]){animation:dock-rise .25s cubic-bezier(.2,.8,.3,1) both}
+@keyframes dock-rise{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
+.search-trigger{display:flex;align-items:center;width:100%;height:46px;padding:12px 16px 12px 40px;border:1px solid #d7dce2;border-radius:12px;background:#fefefe;color:#657283;box-shadow:0 4px 6px -1px #0000001a,0 2px 4px -2px #0000001a;font-size:14px}
+.banner-track{cursor:grab;touch-action:pan-x pan-y;overscroll-behavior-inline:contain}
+.banner-track.is-dragging{scroll-snap-type:none;cursor:grabbing;user-select:none}
+.banner-track.is-dragging .banner{cursor:grabbing}
+.banner[aria-hidden=true]{pointer-events:none}
+.banner img{-webkit-user-drag:none;user-select:none}
+.banner-copy strong{font-size:clamp(22px,6.9vw,32px)}
+.banner-0::after{background:linear-gradient(92deg,#00466be8 0%,#00466bab 47%,transparent 88%)}
+.banner-1::after{background:linear-gradient(92deg,#153e2bef 0%,#285340a0 48%,transparent 90%)}
+.banner-2::after{background:linear-gradient(92deg,#412a16eb 0%,#5a3b229a 48%,transparent 90%)}
+.banner-3::after{background:linear-gradient(92deg,#0c354eea 0%,#0c354eab 46%,transparent 90%)}
+.banner .banner-copy em{color:#0e2b21;background:#d2e873}
+.banner-tools{height:34px;position:relative;display:grid;place-items:center}
+.banner-tools .dots{height:16px;gap:0;margin:0;align-items:center;background:#f1f5f9;border:1px solid #e6edf3;border-radius:999px;padding:0 4px}
+.banner-tools .dots button{position:relative;width:19px;height:24px;background:transparent;margin:0;color:#b2bfce}
+.banner-tools .dots button::before{content:"";position:absolute;top:9px;left:6px;width:7px;height:6px;background:currentColor;border-radius:8px}
+.banner-tools .dots button[aria-current=true]{width:25px;background:transparent;color:#006ca9}
+.banner-tools .dots button[aria-current=true]::before{width:13px}
+.banner-tools #autoplay{position:absolute;right:0;top:1px;padding:6px 5px;min-height:30px;font-size:10px;font-weight:700;color:#47657d}
+.categories a{padding:0 1px;font-size:12px;min-height:70px;align-self:start;line-height:1.3}
+.categories a:hover .category-icon{box-shadow:0 0 0 5px #eaf4fb;background:#e8f4fb;transition:box-shadow .18s,background .18s}
+.tile-open{display:block;height:100%}
+.pillar-card .tile-body{display:flex;flex-direction:column;min-height:102px}
+.pillar-card .tile-action{margin-top:auto;text-align:center;color:#fff}
+.tile:not(.pillar-card) .tile-body{min-height:92px}
+.section a.wide-btn{display:grid;place-items:center;text-align:center}
+.feature .feature-link,.app-box .app-link{display:inline-block;border-radius:6px;background:#fff;color:#075581;padding:8px 12px;margin-top:12px;font-size:12px;font-weight:750}
+.faq-rows{margin:0 16px;display:grid;gap:8px}
+.faq-row{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e7eef4;border-radius:9px;font-size:13px;font-weight:650}
+.faq-row svg{color:var(--blue);width:18px;height:18px}
+.faq-row svg:last-child{margin-left:auto;width:15px}
+.vision{margin:0 16px;padding:17px;background:#eff7fb;border-radius:12px;font-size:14px}
+.vision .textlink{display:inline-block;margin-top:9px}
+.view-open .top,.view-open .dock,.view-open .help{visibility:hidden}
+.page-view{position:fixed;z-index:12;inset:0;overflow:auto;background:#ecf2f8;overscroll-behavior:contain}
+.view-shell{margin:auto;max-width:var(--col);min-height:100%;background:#f2f6fa}
+.view-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:5px;min-height:60px;padding:9px 16px;background:#fff;box-shadow:0 2px 9px #10283916}
+.view-top .iconbtn{color:var(--blue);min-width:42px}
+.view-top h2{font-size:17px;line-height:1.35;font-weight:800}
+.view-body{padding:16px 16px 40px}
+.view-search{position:relative;display:block;margin-bottom:18px}.view-search svg{position:absolute;left:12px;top:14px;width:18px;height:18px;color:#526c87}
+.view-search input{display:block;width:100%;height:48px;border-radius:12px;padding:10px 12px 10px 38px;border:1px solid #bfcddd;background:#fff;font-size:14px}
+.search-idle{background:#fff;border:1px solid #e5eaf1;border-radius:16px;box-shadow:0 2px 7px #18354d0b;text-align:center;padding:22px 19px;margin:clamp(24px,9vh,100px) 0 0}
+.search-idle>svg{width:48px;height:48px;border-radius:50%;padding:12px;color:#006ca9;background:#e7f2fb;margin-bottom:10px}
+.search-idle h3,.results-title{font-size:16px;margin:0 0 6px}
+.search-idle p,.view-summary{font-size:14px;color:#344860;line-height:1.6}
+.suggestions{margin-top:15px;display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
+.suggestions button{border-radius:20px;background:#e9f0f7;color:#243e56;font-size:13px;padding:8px 12px;min-height:36px}
+.view-list{display:grid;gap:8px}
+.view-result{background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #e5eaf1;border-radius:10px;padding:11px 13px;min-height:60px}
+.view-result strong{display:block;font-size:14px;line-height:1.35}.view-result small{font-size:12px;color:#526c87}.view-result svg{width:17px;color:var(--blue)}
+.view-cover{position:relative;aspect-ratio:16/8.7;border-radius:12px;overflow:hidden;background:#dbe9f4;margin-bottom:14px}
+.view-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.view-cover span{position:absolute;bottom:8px;right:8px;border-radius:5px;padding:3px 6px;background:#173147d9;color:#fff;font-size:10px}
+.view-summary{margin-bottom:15px}
+.view-article{background:#fff;padding:17px;border:1px solid #e5eaf1;border-radius:12px;font-size:15px;line-height:1.65}
+.view-article .textlink{display:inline-block;margin-top:12px}
+.view-action{display:block;text-align:center;margin-top:15px;padding:11px 16px;background:#006ca9;color:#fff;border-radius:8px;font-size:14px;font-weight:750}
+.view-source{margin-top:13px;font-size:12px;color:#566e82}
+.a11y{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:920px){.stage-scene::after{display:none}}
+@media(min-width:661px) and (max-width:1000px){.opening-scene{background-size:auto 108%}}
+@media(max-width:660px){
+ .stage-scene{background-image:linear-gradient(0deg,#092b4cbf,transparent 27%),linear-gradient(#ffffff89,#ffffff34),url(assets/banner-2.webp)}
+ .scene{backface-visibility:hidden}
+ .past-intro .help{bottom:94px}
+}
+@media(prefers-reduced-motion:reduce){.dock:not([hidden]){animation:none}.scene{filter:none;transform:none}}
+/* Keep the target stationary while the gesture cue itself moves. */
+.swipe{animation:none}
+.swipe-arrow{display:inline-block;animation:cue-nudge 2.4s ease-in-out infinite}
+@keyframes cue-nudge{50%{transform:translateY(-3px)}}

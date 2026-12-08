@@ -5,38 +5,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="theme-color" content="#ffffff">
-<title>Persiapan Al-Azhar Kairo | Bunyanun Marshush</title>
+<title>Persiapan Al-Azhar Kairo | Bunyanun Marshush · V3.1</title>
 <link rel="stylesheet" href="styles.css">
 <script defer src="app.js"></script>
 </head>
 <body>
-<header class="top"><div class="top-inner"><a class="brand" href="#intro" aria-label="Ke halaman pembuka"><svg aria-hidden="true"><use href="assets/icons.svg#graduation-cap"></use></svg><span>BUNYANUN<br><b>MARSHUSH</b><small>PREVIEW V3</small></span></a><button class="iconbtn" type="button" id="menu" aria-label="Buka menu" aria-controls="drawer" aria-expanded="false"><svg aria-hidden="true"><use href="assets/icons.svg#menu"></use></svg></button></div></header>
+<header class="top"><div class="top-inner"><a class="brand" href="#intro" aria-label="Ke halaman pembuka"><svg aria-hidden="true"><use href="assets/icons.svg#graduation-cap"></use></svg><span>BUNYANUN<br><b>MARSHUSH</b><small>PREVIEW V3.1</small></span></a><button class="iconbtn" type="button" id="menu" aria-label="Buka menu" aria-controls="drawer" aria-expanded="false"><svg aria-hidden="true"><use href="assets/icons.svg#menu"></use></svg></button></div></header>
+<div class="backdrops" aria-hidden="true"><div class="scene stage-scene"></div><div class="scene opening-scene"></div></div>
 <main id="scroller">
 <section class="intro" id="intro" aria-label="Pembuka">
   <div class="intro-title"><svg viewBox="0 0 560 104" aria-hidden="true"><path d="M2 103C92 45 184 16 280 0c95 16 188 46 278 103-106-47-198-67-278-79C199 36 107 55 2 103Z"/></svg><h1>Pesantren Agro<br><span>Bunyanun</span> <strong>Marshush</strong></h1></div>
-  <button class="swipe" type="button">☝ Geser ke atas</button>
+  <button class="swipe" type="button"><span class="swipe-arrow" aria-hidden="true">☝</span> Geser ke atas</button>
 </section>
 <div class="stage" id="beranda">
- <div class="stage-art" aria-hidden="true"></div>
  <div class="shell">
-   <label class="search"><svg aria-hidden="true"><use href="assets/icons.svg#search"></use></svg><input id="search" type="search" placeholder="Cari program pesantren" autocomplete="off" aria-label="Cari program pesantren"></label>
-   <div id="search-results" class="search-results" hidden></div>
-   <section class="banners" aria-label="Sorotan program"><div id="banner-track" class="banner-track" tabindex="0" aria-label="Geser sorotan program"></div><div class="dots" id="dots" aria-label="Pilih slide"></div></section>
+   <div class="search"><svg aria-hidden="true"><use href="assets/icons.svg#search"></use></svg><a class="search-trigger" id="search-start" href="#cari">Cari program pesantren</a></div>
+   <section class="banners" aria-label="Sorotan program"><div id="banner-track" class="banner-track" tabindex="0" aria-label="Geser sorotan program"></div><div class="banner-tools"><div class="dots" id="dots" aria-label="Pilih slide"></div><button id="autoplay" type="button" aria-label="Jeda pergantian banner">Jeda</button></div></section>
    <nav class="categories" id="categories" aria-label="Kategori program"></nav>
    <div id="sections"></div>
-   <footer id="kontak"><div class="disclaimer"><strong>CATATAN BEASISWA</strong><p>SPP program persiapan satu tahun tidak dipungut. Kitab dan modul disiapkan oleh santri. Rekomendasi beasiswa ke Al-Azhar didasarkan pada hasil pembinaan dan tidak menjamin kelulusan seleksi.</p></div><div class="footerbrand"><svg aria-hidden="true"><use href="assets/icons.svg#graduation-cap"></use></svg><strong>Pesantren Agro Bunyanun Marshush</strong></div><p>Konsultasi panitia: 0821-1500-319 · Instagram: @pesantrenagro</p><a href="#intro">Kembali ke awal</a><p class="fine">© 2026 Pesantren Agro Bunyanun Marshush · Preview V3</p></footer>
+   <footer id="kontak"><div class="disclaimer"><strong>CATATAN BEASISWA</strong><p>SPP program persiapan satu tahun tidak dipungut. Kitab dan modul disiapkan oleh santri. Rekomendasi beasiswa ke Al-Azhar didasarkan pada hasil pembinaan dan tidak menjamin kelulusan seleksi.</p></div><div class="footerbrand"><svg aria-hidden="true"><use href="assets/icons.svg#graduation-cap"></use></svg><strong>Pesantren Agro Bunyanun Marshush</strong></div><p>Konsultasi panitia: 0821-1500-319 · Instagram: @pesantrenagro</p><p>Gambar pembuka dan program adalah ilustrasi.</p><a href="#intro">Kembali ke awal</a><p class="fine">© 2026 Pesantren Agro Bunyanun Marshush · Preview V3.1</p></footer>
  </div>
 </div>
 </main>
 <nav class="dock" id="dock" aria-label="Navigasi bawah" hidden>
- <a href="#program"><svg aria-hidden="true"><use href="assets/icons.svg#panels-top-left"></use></svg>Program</a>
- <a href="#artikel"><svg aria-hidden="true"><use href="assets/icons.svg#list-checks"></use></svg>Syarat</a>
- <button id="primary" class="dock-main" type="button"><span><svg aria-hidden="true"><use href="assets/icons.svg#hand-heart"></use></svg></span>Info Daftar</button>
- <a href="#video"><svg aria-hidden="true"><use href="assets/icons.svg#newspaper"></use></svg>FAQ</a>
- <button id="about" type="button"><svg aria-hidden="true"><use href="assets/icons.svg#circle-user-round"></use></svg>Profil</button>
+ <a href="#jelajah/pilar"><svg aria-hidden="true"><use href="assets/icons.svg#panels-top-left"></use></svg>Program</a>
+ <a href="#jelajah/syarat"><svg aria-hidden="true"><use href="assets/icons.svg#list-checks"></use></svg>Syarat</a>
+ <a id="primary" class="dock-main" href="https://cosmic-creponne-cb49f8.netlify.app/"><span><svg aria-hidden="true"><use href="assets/icons.svg#hand-heart"></use></svg></span>Info Daftar</a>
+ <a href="#jelajah/faq"><svg aria-hidden="true"><use href="assets/icons.svg#newspaper"></use></svg>FAQ</a>
+ <a id="about" href="#detail/profil-pesantren"><svg aria-hidden="true"><use href="assets/icons.svg#circle-user-round"></use></svg>Profil</a>
 </nav>
 <button id="help" class="help iconbtn" type="button" aria-label="Buka informasi kontak"><svg aria-hidden="true"><use href="assets/icons.svg#message-circle"></use></svg></button>
 <dialog id="drawer" class="drawer"><div class="dialogtop"><h2>Tentang Kami</h2><button class="iconbtn close" type="button" aria-label="Tutup menu"><svg aria-hidden="true"><use href="assets/icons.svg#x"></use></svg></button></div><nav id="drawer-links" aria-label="Menu"></nav></dialog>
-<dialog id="details" class="details"><div class="dialogtop"><h2 id="detail-title">Informasi</h2><button class="iconbtn close" type="button" aria-label="Tutup informasi"><svg aria-hidden="true"><use href="assets/icons.svg#x"></use></svg></button></div><p id="detail-body"></p><p class="demo-note" id="detail-note">Pratinjau ini tidak menerima pendaftaran atau data pribadi.</p></dialog>
+<section id="page-view" class="page-view" hidden aria-label="Jelajah Pesantren">
+  <div class="view-shell">
+    <header class="view-top"><button type="button" id="view-back" class="iconbtn" aria-label="Kembali"><svg style="transform:rotate(180deg)" aria-hidden="true"><use href="assets/icons.svg#arrow-right"></use></svg></button><h2 id="view-title" tabindex="-1"></h2></header>
+    <div id="view-body" class="view-body"></div>
+  </div>
+</section>
 </body>
 </html>
