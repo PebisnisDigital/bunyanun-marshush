@@ -1,9 +1,15 @@
 {
-  "redirects": [
+  "routes": [
     {
-      "source": "/",
-      "destination": "/v3/",
-      "permanent": false
+      "src": "^/$",
+      "dest": "/v3/index.html"
+    },
+    {
+      "src": "^/(styles\\.css|app\\.js|assets/.+)$",
+      "dest": "/v3/$1"
+    },
+    {
+      "handle": "filesystem"
     }
   ]
 }
