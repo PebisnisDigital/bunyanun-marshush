@@ -1,5 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
+const REGISTRATION_URL = 'https://cosmic-creponne-cb49f8.netlify.app/';
+function openRegistration(){ window.location.assign(REGISTRATION_URL); }
 const ico = name => `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
 const pic = (i) => `assets/sample-${((i+4)%4)+1}.webp`;
 const choices = [
@@ -53,7 +55,7 @@ const descriptions = {
   'Tahfizh & Turats':'Pembina menilai kelancaran hafalan dan pemahaman dasar terhadap kitab kuning.',
   'Akhlak & Kedisiplinan':'Adab kepada guru, sikap harian, kerapian, kedisiplinan, dan keaktifan menjadi bagian dari penilaian.',
   'Rekomendasi Resmi':'Surat rekomendasi diberikan melalui Ustadz, pembina, dan tim seleksi pesantren berdasarkan hasil evaluasi.',
-  'Informasi Pendaftaran':'Untuk pendaftaran resmi, kunjungi website Bunyanun Marshush dan cari tombol Formulir Pendaftaran. Hubungi panitia di 0821-1500-319 jika ada pertanyaan.',
+  'Informasi Pendaftaran':'Isi Formulir Pendaftaran Online melalui tautan di bawah. Hubungi panitia di 0821-1500-319 jika ada pertanyaan.',
   'Profil Pesantren':"Visi Pesantren Agro Bunyanun Marshush: mencetak satu juta penghafal Al-Qur’an dan seribu ulama. Salah satu program yang ditampilkan di situs ini adalah I'dad Al-Azhar.",
   'Kontak Panitia':'WhatsApp panitia: 0821-1500-319. Instagram: @pesantrenagro.',
   'Pertanyaan Umum':'Topik yang sering ditanyakan: biaya program, kitab dan modul, durasi pembinaan, dan cara mendaftar.'
@@ -70,8 +72,8 @@ function show(title,body){
   note.replaceChildren();
   if(title==='Kontak Panitia'||title==='Informasi Pendaftaran'||title==='Bagaimana Cara Mendaftar?'){
     const link=document.createElement('a');
-    link.textContent=title==='Kontak Panitia'?'Buka WhatsApp Panitia':'Buka situs resmi pesantren';
-    link.href=title==='Kontak Panitia'?'https://wa.me/628211500319':'https://bunyanun-marshush.com/';
+    link.textContent=title==='Kontak Panitia'?'Buka WhatsApp Panitia':'Buka Formulir Pendaftaran';
+    link.href=title==='Kontak Panitia'?'https://wa.me/628211500319':REGISTRATION_URL;
     link.target='_blank';link.rel='noopener noreferrer';
     note.append(link);
   }else{
@@ -110,7 +112,7 @@ $('sections').innerHTML=
 <section class="section" id="kabar-mitra">${head(cards[4][0],true)}${carousel(cards[4].slice(1),'news')}</section>
 <section class="section" id="video">${head(cards[5][0],true)}${carousel(cards[5].slice(1),'video')}</section>
 <section class="section" id="cerita">${head('Visi dan Nilai Pesantren')}<div class="rail" tabindex="0" aria-label="Visi dan nilai pesantren">${[['Visi','Mencetak satu juta penghafal Al-Qur’an dan seribu ulama.'],['Keutamaan Ilmu','Dalam hadis riwayat Muslim, Allah memudahkan jalan menuju surga bagi orang yang menempuh jalan untuk mencari ilmu.']].map(([label,t],i)=>`<div class="tile note"><strong><span class="avatar">${i+1}</span>${label}</strong><p>${t}</p></div>`).join('')}</div></section>
-<section id="syarat" class="section">${head('Informasi Pendaftaran')}<div class="app-box">${ico('graduation-cap')}<h3>Program Persiapan Kuliah</h3><p>Untuk kelas 12 dan lulusan SMA, MA, SMK, atau sederajat.</p><button type="button" data-title="Informasi Pendaftaran">Cara Mendaftar</button></div></section>`;
+<section id="syarat" class="section">${head('Informasi Pendaftaran')}<div class="app-box">${ico('graduation-cap')}<h3>Program Persiapan Kuliah</h3><p>Untuk kelas 12 dan lulusan SMA, MA, SMK, atau sederajat.</p><button type="button" id="apply-now">Isi Formulir Pendaftaran</button></div></section>`;
 const drawer=$('drawer');
 $('drawer-links').innerHTML=[['Beranda','#beranda'],['Profil Pesantren','#kontak'],['Program','#program'],['Tentang Program','#kisah'],['Fasilitas','#berita'],['Syarat Calon Santri','#artikel'],['Kualifikasi Beasiswa','#kemitraan'],['Pertanyaan Umum','#video'],['Syarat Pendaftaran','#syarat'],['Kontak','#kontak']].map(([t,u])=>`<a href="${u}">${t}</a>`).join('');
 const scroller=$('scroller');
@@ -131,7 +133,8 @@ window.addEventListener('pageshow',dockState,{passive:true});
 document.querySelector('.swipe').onclick=()=> jump('#beranda');
 $('menu').onclick=()=>{drawer.showModal();$('menu').setAttribute('aria-expanded','true');};
 drawer.addEventListener('close',()=>$('menu').setAttribute('aria-expanded','false'));
-$('primary').onclick=()=>show('Informasi Pendaftaran',opt('Informasi Pendaftaran'));
+$('primary').onclick=openRegistration;
+$('apply-now').onclick=openRegistration;
 $('about').onclick=()=>show('Profil Pesantren',opt('Profil Pesantren'));
 $('help').onclick=()=>show('Kontak Panitia',opt('Kontak Panitia'));
 document.addEventListener('click',e=>{
