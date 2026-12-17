@@ -6,8 +6,8 @@ import { PGlite } from '@electric-sql/pglite';
 import {config,handle} from '../server/donations.js';
 const key='x'.repeat(36);
 const env={DONASI_LIVE:'1',DATABASE_URL:'local-db',DONASI_ADMIN_KEY:key,DONASI_BANK:'Bank Uji',DONASI_ACCOUNT:'1234567890',DONASI_HOLDER:'Yayasan Uji',DONASI_QRIS_URL:'https://example.com/official.png'};
-test('demo never returns real payment destination; incomplete live fails closed',()=>{
- assert.deepEqual(config({...env,DONASI_LIVE:'0'}),{mode:'demo'});
+test('disabled and incomplete payment configuration fail closed',()=>{
+ assert.deepEqual(config({...env,DONASI_LIVE:'0'}),{mode:'unavailable'});
  assert.deepEqual(config({...env,DONASI_QRIS_URL:'javascript:alert(1)'}),{mode:'unavailable'});
  assert.deepEqual(config({...env,DONASI_ADMIN_KEY:'weak'}),{mode:'unavailable'});
 });

@@ -4,7 +4,7 @@ const digest = x=>createHash('sha256').update(x).digest();
 const view = ({id,amount,method,status,created_at,reviewed_at})=>({id,amount,method,status,created_at,reviewed_at});
 const base = (status, body)=>({status,body});
 export function config(env) {
- if(env.DONASI_LIVE!=='1') return {mode:'demo'};
+ if(env.DONASI_LIVE!=='1') return {mode:'unavailable'};
  let qris;
  try {const u=new URL(env.DONASI_QRIS_URL); if(u.protocol==='https:' && !u.username && !u.password) qris=u.href;} catch{}
  const bank=env.DONASI_BANK?.trim(), account=env.DONASI_ACCOUNT?.trim(), holder=env.DONASI_HOLDER?.trim();
