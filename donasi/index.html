@@ -9,7 +9,7 @@
 <div class="portal">
 <header class="top"><a href="/" class="back" aria-label="Kembali ke beranda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7m-7-7h13"/></svg></a><h1>Donasi</h1><a href="#track" class="track-link" id="trackLink" hidden>Cek status</a></header>
 <main class="wrap">
-<aside class="notice" id="mode" role="status">Memeriksa mode donasi…</aside>
+<aside class="notice" id="mode" role="status">Memeriksa ketersediaan pembayaran…</aside>
 <section id="donor" hidden>
 <form id="start">
 <div class="form-section">
@@ -22,21 +22,26 @@
 <div class="presets" aria-label="Pilihan nominal"><button type="button" data-amount="25000">Rp25.000</button><button type="button" data-amount="50000">Rp50.000</button><button type="button" data-amount="100000">Rp100.000</button></div>
 </div></div>
 <div class="form-section identity">
-<h2>Data Diri</h2><label for="payer">Nama pengirim</label><input id="payer" maxlength="90" minlength="2" autocomplete="off" placeholder="Nama sesuai pembayaran" required>
-<p class="muted" id="payerHint">Nama dipakai untuk mencocokkan pembayaran dan tidak tampil ke publik.</p>
+<h2>Data Diri</h2>
+<div class="identity-fields">
+<div><label for="payer">Nama lengkap</label><input id="payer" maxlength="90" minlength="2" autocomplete="name" placeholder="Nama lengkap Anda" required></div>
+<div><label for="email">Email aktif</label><input id="email" type="email" maxlength="254" autocomplete="email" placeholder="nama@email.com" required></div>
+<div><label for="wa">Nomor WhatsApp aktif</label><input id="wa" type="tel" inputmode="tel" maxlength="24" autocomplete="tel" placeholder="Contoh: 081234567890" required></div>
+</div>
+<p class="muted">Data hanya digunakan pengurus untuk mencatat dan menindaklanjuti donasi.</p>
 </div>
 <div class="action"><button class="primary" type="submit">Lanjutkan Pembayaran</button></div>
 </form>
 <section class="card" id="payment" hidden>
 <h2 tabindex="-1">Pembayaran donasi</h2><p class="big" id="total"></p>
-<fieldset id="methodChoice"><legend>Metode pembayaran</legend><label><input type="radio" name="method" value="transfer" checked> Transfer bank</label><label><input type="radio" name="method" value="qris"> QRIS</label></fieldset>
+<fieldset id="methodChoice" hidden><legend>Metode pembayaran</legend><label><input type="radio" name="method" value="transfer" checked> Transfer bank</label><label><input type="radio" name="method" value="qris"> QRIS</label></fieldset>
 <div class="payment-details" id="details"></div>
 <p id="paymentNote">Setelah membayar, konfirmasi di bawah. Konfirmasi ini bukan bukti pembayaran berhasil.</p>
-<button type="button" class="primary" id="confirm">Sudah bayar · Kirim konfirmasi</button><button type="button" class="secondary" id="edit">Ubah rincian</button>
+<button type="button" class="primary" id="confirm" hidden>Sudah bayar · Kirim konfirmasi</button><button type="button" class="secondary" id="edit">Ubah rincian</button>
 </section>
 <section class="card" id="result" hidden aria-live="polite"><h2 tabindex="-1" id="resultLabel"></h2><p id="resultDetails"></p><p>Kode donasi:</p><code id="donationId"></code><button class="secondary" id="copyId">Salin kode</button><a class="secondary link" href="/donasi/">Buat donasi baru</a></section>
-<details class="track" id="track"><summary>Cek status donasi</summary><form class="card"><label for="trackId">Kode donasi</label><input id="trackId" placeholder="Tempel kode donasi" required maxlength="36"><button class="secondary">Cek status</button></form></details>
-<footer class="site-footer"><a href="/donasi/?admin" id="manage">Panel admin</a></footer>
+<details class="track" id="track" hidden><summary>Cek status donasi</summary><form class="card"><label for="trackId">Kode donasi</label><input id="trackId" placeholder="Tempel kode donasi" required maxlength="36"><button class="secondary">Cek status</button></form></details>
+<footer class="site-footer"><a href="/donasi/?admin" id="manage" hidden>Panel admin</a></footer>
 <p class="error" id="donorError" role="alert"></p>
 </section>
 <section id="admin" hidden>

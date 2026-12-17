@@ -36,3 +36,5 @@ body:has(#donor:not([hidden]) #start:not([hidden])) .wrap{padding-bottom:calc(78
 .track summary{cursor:pointer;font-size:14px;font-weight:750;color:#005887;min-height:28px}
 .track .card{margin:7px 0 0}.track label{display:block}.site-footer{padding:3px 16px}.site-footer a{font-size:12px;color:var(--muted)}
 #methodChoice{margin:0 0 13px}#methodChoice label{display:flex;gap:5px;align-items:center;min-height:42px}
+
+.identity-fields{display:grid;gap:12px}.identity-fields input{font-size:16px}.bankoption{border-radius:7px;border:1px solid #cfdfeb;background:white;padding:11px;margin:8px 0}.bankoption:last-child{margin-bottom:0}.bankoption .secondary{margin-top:8px}#donorError:not(:empty){position:relative;z-index:1}
