@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Donasi | Pesantren Agro Bunyanun Marshush</title>
+<link rel="stylesheet" href="/donasi/ui.css"><script type="module" src="/donasi/ui.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap"><a href="/" class="back" aria-label="Kembali ke beranda">←</a><strong>Bunyanun Marshush</strong><a href="/donasi/?admin" class="manage">Panel admin</a></div></header>
+<main class="wrap">
+<section class="hero"><span>PESANTREN AGRO BUNYANUN MARSHUSH</span><h1>Donasi untuk Pesantren</h1><p>Pilih nominal dan cara bayar. Pengurus mengecek pembayaran sebelum donasi dicatat sebagai terverifikasi.</p></section>
+<aside class="notice" id="mode" role="status">Memeriksa mode donasi…</aside>
+<section id="donor" hidden>
+<form id="start" class="card">
+<h2>1. Isi donasi</h2>
+<label for="amount">Nominal (Rp)</label><div class="presets" aria-label="Pilihan nominal"><button type="button" data-amount="25000">25.000</button><button type="button" data-amount="50000">50.000</button><button type="button" data-amount="100000">100.000</button></div>
+<input id="amount" type="number" min="1000" max="100000000" step="1" inputmode="numeric" placeholder="Nominal lainnya" required>
+<label for="payer">Nama yang tercantum pada pembayaran</label><input id="payer" maxlength="90" minlength="2" placeholder="Nama pengirim" required>
+<fieldset><legend>Cara pembayaran</legend><label><input type="radio" name="method" value="transfer" checked> Transfer bank</label><label><input type="radio" name="method" value="qris"> QRIS</label></fieldset>
+<p class="muted">Nama hanya dipakai pengurus untuk mencocokkan pembayaran dan tidak ditampilkan ke publik.</p>
+<button class="primary" type="submit">Lihat cara bayar</button>
+</form>
+<section class="card" id="payment" hidden>
+<h2 tabindex="-1">2. Bayar dan konfirmasi</h2><p class="big" id="total"></p><div class="payment-details" id="details"></div>
+<p id="paymentNote">Setelah membayar, konfirmasi di bawah. Konfirmasi ini bukan bukti pembayaran berhasil.</p>
+<button type="button" class="primary" id="confirm">Sudah bayar · Kirim konfirmasi</button><button type="button" class="secondary" id="edit">Ubah rincian</button>
+</section>
+<section class="card" id="result" hidden aria-live="polite"><h2 tabindex="-1" id="resultLabel"></h2><p id="resultDetails"></p><p>Kode donasi:</p><code id="donationId"></code><button class="secondary" id="copyId">Salin kode</button><a class="secondary link" href="/donasi/">Buat donasi baru</a></section>
+<form class="card" id="track"><h2>Cek status donasi</h2><label for="trackId">Kode donasi</label><input id="trackId" placeholder="Tempel kode donasi" required maxlength="36"><button class="secondary">Cek status</button></form>
+<p class="error" id="donorError" role="alert"></p>
+</section>
+<section id="admin" hidden>
+<form class="card" id="adminLogin"><h2>Panel verifikasi</h2><label for="key">Kunci admin</label><input id="key" type="password" autocomplete="current-password" required><button class="primary">Buka daftar</button></form>
+<div class="card" id="adminList" hidden><h2>Donasi terverifikasi</h2><p id="adminTotal" class="big"></p><button id="reload" class="secondary">Muat ulang</button><button id="logout" class="secondary">Keluar</button><div id="entries"></div></div>
+<p class="error" id="adminError" role="alert"></p><a href="/donasi/" class="secondary link">Kembali ke donasi</a>
+</section>
+</main>
+</body></html>

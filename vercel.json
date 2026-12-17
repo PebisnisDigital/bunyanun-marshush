@@ -1,6 +1,13 @@
 {
   "routes": [
     {
+      "src": "^/donasi/?$",
+      "dest": "/donasi/index.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow, noarchive"
+      }
+    },
+    {
       "src": "^/$",
       "dest": "/v3/index.html"
     },
