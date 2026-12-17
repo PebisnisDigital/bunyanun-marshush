@@ -3,7 +3,10 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const digest = x=>createHash('sha256').update(x).digest();
 const view = ({id,amount,method,status,created_at,reviewed_at})=>({id,amount,method,status,created_at,reviewed_at});
 const base = (status, body)=>({status,body});
-export function config(env) {
+export function config(env, host='') {
+ const publicReview=host==='bunyanun-marshush.vercel.app';
+ const branchReview=env.VERCEL_ENV==='preview' && host===env.VERCEL_URL && /^bunyanun-marshush-[a-z0-9-]+-cuanify25-2175s-projects\.vercel\.app$/.test(host);
+ if(publicReview||branchReview) return {mode:'demo'};
  if(env.DONASI_LIVE!=='1') return {mode:'unavailable'};
  let qris;
  try {const u=new URL(env.DONASI_QRIS_URL); if(u.protocol==='https:' && !u.username && !u.password) qris=u.href;} catch{}
@@ -11,8 +14,8 @@ export function config(env) {
  let ok=!!(env.DATABASE_URL && env.DONASI_ADMIN_KEY?.length>=32 && bank && /^[0-9]{6,30}$/.test(account||'') && holder && qris);
  return ok?{mode:'live',bank,account,holder,qris}:{mode:'unavailable'};
 }
-export async function handle({ action, method, data={}, auth='' }, { env, db }) {
- const conf=config(env);
+export async function handle({ action, method, data={}, auth='', host='' }, { env, db }) {
+ const conf=config(env,host);
  if (method==='GET' && action==='config') return base(200,conf);
  if (conf.mode!=='live') return base(503,{error:'Pencatatan donasi sungguhan belum aktif.'});
  if (['admin','review'].includes(action) && (typeof auth!=='string'||auth.length>300||!timingSafeEqual(digest(auth),digest('Bearer '+env.DONASI_ADMIN_KEY)))) return base(401,{error:'Kunci admin tidak valid.'});

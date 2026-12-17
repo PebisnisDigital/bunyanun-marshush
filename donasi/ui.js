@@ -53,7 +53,7 @@ function showPayment(){
   details.append(el('strong','Pindai QRIS dan ketik nominal di aplikasi pembayaran'),qr,el('p','Cocokkan nama merchant sebelum membayar.'));
  }
  $('confirm').textContent=config.mode==='demo'?'Simulasikan konfirmasi':'Sudah bayar · Kirim konfirmasi';
- $('paymentNote').textContent=config.mode==='demo'?'Ini hanya simulasi. Jangan transfer uang.':'Setelah membayar, konfirmasi di bawah. Pengurus akan memeriksa mutasi rekening atau riwayat QRIS.';
+ $('paymentNote').textContent=config.mode==='demo'?'Ini uji alur saja. Jangan transfer uang.':'Setelah membayar, konfirmasi di bawah. Pengurus akan memeriksa mutasi rekening atau riwayat QRIS.';
 }
 $('start').onsubmit=e=>{
  e.preventDefault();$('donorError').textContent='';
@@ -95,7 +95,7 @@ $('reload').onclick=async()=>{try{$('adminError').textContent='';await refresh()
 try{
  config=await api('config');
  if(config.mode==='unavailable')throw Error('Donasi belum dibuka. Belum ada pembayaran yang bisa diproses.');
- $('mode').hidden=config.mode==='live';$('mode').textContent='Mode demo. Tidak menerima uang. Data simulasi tersimpan hanya di browser ini.';
+ $('mode').hidden=config.mode==='live';$('mode').textContent='Pratinjau untuk ditinjau. Tidak menerima pembayaran sungguhan. Data uji hanya tersimpan di browser ini.';
  $(isAdmin?'admin':'donor').hidden=false;
  if(isAdmin && config.mode==='demo'){$('adminLogin').hidden=true;await refresh();}
 }catch(err){$('mode').textContent=err.message;}

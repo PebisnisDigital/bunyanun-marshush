@@ -11,6 +11,12 @@ test('disabled and incomplete payment configuration fail closed',()=>{
  assert.deepEqual(config({...env,DONASI_QRIS_URL:'javascript:alert(1)'}),{mode:'unavailable'});
  assert.deepEqual(config({...env,DONASI_ADMIN_KEY:'weak'}),{mode:'unavailable'});
 });
+test('Vercel review only shows simulated payments and never leaks payment details',()=>{
+ assert.deepEqual(config(env,'bunyanun-marshush.vercel.app'),{mode:'demo'});
+ const branch='bunyanun-marshush-ab123-cuanify25-2175s-projects.vercel.app';
+ assert.deepEqual(config({VERCEL_ENV:'preview',VERCEL_URL:branch},branch),{mode:'demo'});
+ assert.deepEqual(config({},'bunyanun-marshush.com'),{mode:'unavailable'});
+});
 test('full manual donation flow in PostgreSQL',async()=>{
  const db=new PGlite(); try{
  await db.exec(await readFile(new URL('../server/schema.sql',import.meta.url),'utf8'));

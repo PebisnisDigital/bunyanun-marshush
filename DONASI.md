@@ -3,7 +3,7 @@
 Basis: V3.1, tanpa mengubah navigasi pendaftaran santri. Tambahan tombol Donasi, halaman /donasi/, dan /donasi/?admin. Tidak ada layanan payment gateway. Pengurus memeriksa mutasi rekening atau riwayat QRIS resmi dan memasukkan referensi transaksi yang unik. Hanya donasi yang terverifikasi dihitung; pengiriman ulang ID sama tidak membuat baris kedua.
 
 ## Sebelum donasi dibuka
-Build ini tidak punya mode simulasi aktif. Selama DONASI_LIVE belum diaktifkan atau konfigurasi belum lengkap, halaman utama Donasi menampilkan pemberitahuan dan tidak menerima input donatur. Simulasi terpisah sebelumnya tetap ada di branch donasi-transfer-qris-preview.
+Alamat utama .vercel.app dan URL peninjauan Vercel yang cocok persis selalu menampilkan formulir uji tanpa tujuan bayar aktif. Simulasi tersimpan di browser peninjau. Di luar alamat review, tanpa DONASI_LIVE dan konfigurasi lengkap, pembayaran sungguhan belum dibuka.
 
 ## Sebelum produksi
 - Dapatkan persetujuan pesantren atas penerima, penggunaan QRIS, dan cek kewajiban izin serta pelaporan sebelum meminta donasi publik.

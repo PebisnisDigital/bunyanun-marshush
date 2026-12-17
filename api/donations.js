@@ -15,7 +15,7 @@ export default async function handler(req,res){
    if(!data||typeof data!=='object'||Array.isArray(data)) return res.status(400).json({error:'Data tidak valid.'});
   }
   const db={query:(sql,args)=>(pool??=new pg.Pool({connectionString:process.env.DATABASE_URL,max:2,connectionTimeoutMillis:4000,idleTimeoutMillis:5000,statement_timeout:7000})).query(sql,args)};
-  const result=await handle({action,method:req.method,data,auth:req.headers.authorization},{env:process.env,db});
+  const result=await handle({action,method:req.method,data,auth:req.headers.authorization,host:String(req.headers.host||'').toLowerCase()},{env:process.env,db});
   return res.status(result.status).json(result.body);
  }catch(e){console.error('donation request failed',e.code||'internal');return res.status(503).json({error:'Layanan sedang tidak tersedia. Coba lagi nanti.'});}
 }
