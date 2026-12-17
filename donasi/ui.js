@@ -57,18 +57,23 @@ function showPayment(){
 }
 $('start').onsubmit=e=>{
  e.preventDefault();$('donorError').textContent='';
- const amount=Number($('amount').value),payer=$('payer').value.trim(),method=new FormData(e.currentTarget).get('method');
+ const amount=Number($('amount').value),payer=$('payer').value.trim(),method=document.querySelector('#methodChoice input:checked').value;
  if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000||payer.length<2){donorError(Error('Periksa nominal dan nama pengirim.'));return;}
  if(!draft||draft.amount!==amount||draft.method!==method||draft.payer!==payer)draft={id:crypto.randomUUID(),amount,payer,method};
  $('result').hidden=true;$('start').hidden=true;showPayment();moveTo('payment');
 };
 $('confirm').onclick=async e=>{
- const btn=e.currentTarget;btn.disabled=true;$('edit').disabled=true;$('donorError').textContent='';
- try{const result=await operation('create',{data:draft});$('payment').hidden=true;showResult(result);}catch(err){donorError(err);}finally{btn.disabled=false;$('edit').disabled=false;}
+ const btn=e.currentTarget;btn.disabled=true;$('edit').disabled=true;$('methodChoice').disabled=true;$('donorError').textContent='';
+ try{const result=await operation('create',{data:draft});$('payment').hidden=true;showResult(result);}catch(err){donorError(err);}finally{btn.disabled=false;$('edit').disabled=false;$('methodChoice').disabled=false;}
 };
 $('edit').onclick=()=>{$('payment').hidden=true;moveTo('start');$('amount').focus();};
 $('copyId').onclick=e=>copy($('donationId').textContent,e.currentTarget);
-$('track').onsubmit=async e=>{e.preventDefault();$('donorError').textContent='';try{showResult(await operation('status',{id:$('trackId').value.trim()}));}catch(err){donorError(err);}};
+$('trackLink').onclick=()=>{$('track').open=true;};
+$('methodChoice').onchange=e=>{
+ const method=e.target.value;
+ if(draft && draft.method!==method){draft={...draft,id:crypto.randomUUID(),method};showPayment();}
+};
+$('track').querySelector('form').onsubmit=async e=>{e.preventDefault();$('donorError').textContent='';try{const d=await operation('status',{id:$('trackId').value.trim()});$('payment').hidden=true;$('start').hidden=true;showResult(d);}catch(err){donorError(err);}};
 for(const btn of document.querySelectorAll('[data-amount]')){
  btn.setAttribute('aria-pressed','false');btn.onclick=()=>{$('amount').value=btn.dataset.amount;$('amount').dispatchEvent(new Event('input'));};
 }
@@ -97,5 +102,7 @@ try{
  if(config.mode==='unavailable')throw Error('Donasi belum dibuka. Belum ada pembayaran yang bisa diproses.');
  $('mode').hidden=config.mode==='live';$('mode').textContent='Pratinjau untuk ditinjau. Tidak menerima pembayaran sungguhan. Data uji hanya tersimpan di browser ini.';
  $(isAdmin?'admin':'donor').hidden=false;
+ $('trackLink').hidden=isAdmin;
+ if(config.mode==='demo'){$('payerHint').textContent='Gunakan nama contoh. Data simulasi tidak dikirim ke pengurus.';$('manage').textContent='Panel admin simulasi';$('logout').hidden=true;}
  if(isAdmin && config.mode==='demo'){$('adminLogin').hidden=true;await refresh();}
 }catch(err){$('mode').textContent=err.message;}
