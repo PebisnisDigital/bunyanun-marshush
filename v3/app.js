@@ -1,68 +1,40 @@
 'use strict';
-const $ = (id) => document.getElementById(id);
-const REGISTRATION_URL = 'https://cosmic-creponne-cb49f8.netlify.app/';
+const $ = id => document.getElementById(id);
+const DONATION_URL='/donasi/';
+const ORIGINAL='https://bunyanun-marshush.com';
+const CALCULATOR=ORIGINAL+'/?donasiwp_zakat_calculator=1';
+const VIDEO='https://www.youtube.com/@bunyanuntv5534';
 const ico = name => `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
-const pic = (i) => `assets/sample-${((i+4)%4)+1}.webp`;
 const choices = [
-  ["Program I'dad",'graduation-cap','#0572b2','Program satu tahun di asrama Pesantren Agro Bunyanun Marshush untuk kelas 12 dan lulusan SMA, MA, SMK, atau sederajat yang ingin mempersiapkan seleksi kuliah ke Al-Azhar, Kairo.'],
-  ['Bahasa Arab','languages','#ef8e2b','Pelatihan membaca, menulis, menyimak, dan berbicara dalam bahasa Arab, termasuk latihan muhadatsah.'],
-  ['Tahfizh','book-open-check','#21a77b','Menambah hafalan Al-Qur’an, menjaga hafalan lewat murajaah, memperbaiki tajwid, dan membiasakan adab terhadap Al-Qur’an.'],
-  ['Kitab Kuning','book-open','#2c8fbe','Kajian literatur Islam klasik sebagai pengantar untuk memahami fikih, akidah, dan hadis.'],
-  ['Ilmu Alat','notebook-text','#c17d22','Pendalaman nahwu, shorof, kosakata, dan kaidah bahasa untuk membaca literatur Arab.'],
-  ['Fasilitas','building-2','#4299ab','Situs program menyebut SPP bulanan, asrama, dan makan gratis selama pembinaan satu tahun. Kitab dan modul pembelajaran disiapkan sendiri oleh santri.'],
-  ['Beasiswa','users','#3d7b70','Rekomendasi untuk beasiswa ke Al-Azhar ditentukan berdasarkan capaian dan penilaian selama pembinaan. Rekomendasi bukan jaminan lolos seleksi atau mendapat beasiswa di Mesir.'],
-  ['Syarat','list-checks','#226ea2','Kelas 12 atau lulusan SMA, MA, SMK, atau sederajat; memiliki hafalan Al-Qur’an dasar, memahami dasar nahwu–shorof, mampu bercakap bahasa Arab dasar, dan siap menaati aturan pesantren.']
+ ['Hadiah Quran','book-open-check','#0572b2','Bantu pengadaan mushaf Al-Qur’an untuk kegiatan mengaji dan menghafal para santri.'],
+ ['Mencetak 1.000 Ulama','graduation-cap','#ef8e2b','Dukung pendidikan dan pembinaan santri yang menekuni ilmu agama.'],
+ ['Sedekah Subuh','hand-heart','#21a77b','Salurkan sedekah untuk mendukung kegiatan dan kebutuhan pesantren.'],
+ ['Orang Tua Asuh','users','#2c8fbe','Bantu kebutuhan pendidikan santri melalui program orang tua asuh.'],
+ ['Bangun Pesantren','building-2','#c17d22','Bantu menyediakan sarana belajar yang layak untuk para santri.'],
+ ['Operasional Pesantren','list-checks','#4299ab','Dukung kebutuhan harian agar kegiatan belajar dan pembinaan tetap berjalan.'],
+ ['Zakat','notebook-text','#3d7b70','Pelajari informasi zakat atau buka kalkulator dari situs resmi.'],
+ ['Program Lainnya','panels-top-left','#226ea2','Jelajahi program sedekah, wakaf, pendidikan, dan dukungan untuk pesantren.']
 ];
 const banners = [
-  ["Program I'dad",'Menuju Al-Azhar Kairo','Persiapan intensif satu tahun.',0],
-  ['Fasilitas Santri','SPP Bulanan Gratis','Asrama dan makan disediakan.',1],
-  ['Kurikulum','5 Pilar Pembinaan','Dari bahasa Arab hingga adab.',2],
-  ['Persiapan Seleksi','Cek Syarat Masuk','Untuk kelas 12 dan lulusan sederajat.',3]
+ ['Hadiah Quran','Hadiahkan Al-Qur’an','Dukung pengadaan mushaf untuk santri.',0],
+ ['Pendidikan Santri','Mencetak 1.000 Ulama','Dukung belajar dan pembinaan santri.',1],
+ ['Sedekah Rutin','Sedekah Subuh','Bantu kebutuhan harian pesantren.',2],
+ ['Wakaf Pesantren','Bangun Pesantren','Bantu sediakan sarana belajar santri.',3]
 ];
-const cards = [
-  ['5 Pilar Pembinaan','Bahasa Arab','Ilmu Alat','Kitab Kuning','Tahfizh','Akhlak & Kepribadian'],
-  ["Tentang Program I'dad",'Persiapan Satu Tahun','Lingkungan Pesantren','Pendampingan Intensif','Persiapan Kuliah di Mesir'],
-  ['Fasilitas Pesantren','SPP Bulanan Gratis','Asrama Santri','Konsumsi Harian','Kitab dan Modul'],
-  ['Syarat Calon Santri','Kelas 12 atau Lulusan Sederajat','Hafalan Al-Qur’an Dasar','Dasar Nahwu dan Shorof','Muhadatsah Dasar','Komitmen Santri'],
-  ['Aspek Penilaian Beasiswa','Prestasi Akademik','Bahasa Arab & Ilmu Alat','Tahfizh & Turats','Akhlak & Kedisiplinan','Rekomendasi Resmi'],
-  ['Pertanyaan Umum','Berapa Biaya SPP?','Berapa Lama Program?','Bagaimana Cara Mendaftar?','Apa yang Tidak Ditanggung?']
-];
-const descriptions = {
-  'Menuju Al-Azhar Kairo':choices[0][3],
-  'Persiapan Satu Tahun':choices[0][3],
-  "Tentang Program I'dad":choices[0][3],
-  'Lingkungan Pesantren':'Pembinaan berlangsung di lingkungan pesantren agro, dengan rutinitas ibadah, belajar, dan kedisiplinan.',
-  'Pendampingan Intensif':'Ustadz dan pembina membimbing santri secara tatap muka. Kurikulum diarahkan untuk menyiapkan santri menghadapi seleksi Al-Azhar.',
-  'Persiapan Kuliah di Mesir':'Santri mendapat persiapan akademik, bahasa Arab, tahfizh, serta arahan pemberkasan beasiswa.',
-  'SPP Bulanan Gratis':'Tidak ada SPP bulanan selama satu tahun Program Persiapan Al-Azhar di pesantren. Ini bukan pernyataan bahwa biaya kuliah atau keberangkatan ke Mesir ditanggung.',
-  'Asrama Santri':'Santri tinggal di asrama selama program. Hunian mendukung kegiatan belajar, menghafal, dan ibadah.',
-  'Konsumsi Harian':'Senin dan Kamis makan dua kali (sahur dan berbuka). Pada hari lain, makan tiga kali sehari.',
-  'Kitab dan Modul':'Kitab dirosah dan modul belajar tidak termasuk pembiayaan program dan disiapkan sendiri oleh santri.',
-  'Akhlak & Kepribadian':'Pembinaan adab menuntut ilmu, kedisiplinan, tanggung jawab, dan kemandirian untuk belajar maupun menjalani kehidupan di Kairo.',
-  '5 Pilar Pembinaan':'Bahasa Arab, ilmu alat, kitab kuning, tahfizh, serta pembinaan akhlak dan kepribadian menjadi lima pilar Program Persiapan Al-Azhar.',
-  'Cek Syarat Masuk':choices[7][3],
-  'Syarat Calon Santri':choices[7][3],
-  'Kelas 12 atau Lulusan Sederajat':'Siswa kelas 12 atau lulusan SMA, MA, SMK, atau sederajat yang bersedia mengikuti pembinaan satu tahun penuh.',
-  'Hafalan Al-Qur’an Dasar':'Calon santri memiliki hafalan dasar dan kemauan untuk menambah serta menjaga hafalannya.',
-  'Dasar Nahwu dan Shorof':'Calon santri memahami konsep dasar nahwu dan shorof.',
-  'Muhadatsah Dasar':'Calon santri mampu melakukan percakapan dasar dalam bahasa Arab.',
-  'Komitmen Santri':'Calon santri bersedia mengikuti aturan dan kebiasaan disiplin pesantren selama pembinaan.',
-  'Kualifikasi Beasiswa':choices[6][3],
-  'Aspek Penilaian Beasiswa':'Penilaian meliputi prestasi akademik, bahasa Arab dan ilmu alat, tahfizh dan penguasaan kitab, akhlak dan kedisiplinan, serta rekomendasi tim pembina.',
-  'Prestasi Akademik':'Perkembangan akademik dinilai melalui evaluasi berkala selama program.',
-  'Bahasa Arab & Ilmu Alat':'Penilaian mencakup percakapan aktif, tata bahasa, dan pemahaman nahwu serta shorof.',
-  'Tahfizh & Turats':'Pembina menilai kelancaran hafalan dan pemahaman dasar terhadap kitab kuning.',
-  'Akhlak & Kedisiplinan':'Adab kepada guru, sikap harian, kerapian, kedisiplinan, dan keaktifan menjadi bagian dari penilaian.',
-  'Rekomendasi Resmi':'Surat rekomendasi diberikan melalui Ustadz, pembina, dan tim seleksi pesantren berdasarkan hasil evaluasi.',
-  'Informasi Pendaftaran':'Isi Formulir Pendaftaran Online melalui tautan di bawah. Hubungi panitia di 0821-1500-319 jika ada pertanyaan.',
-  'Profil Pesantren':"Visi Pesantren Agro Bunyanun Marshush: mencetak satu juta penghafal Al-Qur’an dan seribu ulama. Salah satu program yang ditampilkan di situs ini adalah I'dad Al-Azhar.",
-  'Kontak Panitia':'WhatsApp panitia: 0821-1500-319. Instagram: @pesantrenagro.',
-  'Pertanyaan Umum':'Topik yang sering ditanyakan: biaya program, kitab dan modul, durasi pembinaan, dan cara mendaftar.'
-};
-descriptions['Berapa Biaya SPP?']=descriptions['SPP Bulanan Gratis'];
-descriptions['Apa yang Tidak Ditanggung?']=descriptions['Kitab dan Modul'];
-descriptions['Berapa Lama Program?']=descriptions['Persiapan Satu Tahun'];
-descriptions['Bagaimana Cara Mendaftar?']=descriptions['Informasi Pendaftaran'];
+const descriptions=Object.fromEntries(choices.map(([title,,,desc])=>[title,desc]));
+Object.assign(descriptions,{
+ 'Zakat Maal':'Pelajari zakat harta. Periksa dulu perhitungan zakat Anda melalui kalkulator di situs resmi.',
+ 'Wakaf Sarana Ibadah':'Dukung penyediaan dan perawatan sarana ibadah untuk kegiatan di pesantren.',
+ 'Wakaf Pembangunan Asrama Yatim':'Informasi tentang penggalangan dana untuk pembangunan asrama yatim.',
+ 'Kabar Pesantren':'Baca kabar dan pengumuman dari Pesantren Agro Bunyanun Marshush di situs resmi.',
+ 'Video Inspiratif':'Lihat dokumentasi dan video dari kanal YouTube Bunyanun Marshush.',
+ 'Dukungan CSR':'Untuk membahas dukungan perusahaan bagi program pesantren, hubungi pengurus.',
+ 'Cara Berdonasi':'Buka halaman donasi dan isi nominal, nama, email, serta WhatsApp. Petunjuk transfer atau QRIS muncul hanya jika pembayaran dibuka.',
+ 'Doa-doa Orang Baik':'Bagian doa dari program donasi dapat dilihat di situs resmi.',
+ 'Profil Pesantren':'Pesantren Agro Bunyanun Marshush berlokasi di Hegarmanah, Paratag RT 003 RW 007, Kecamatan Cilengkrang, Kabupaten Bandung 40618.',
+ 'Kontak Pengurus':'WhatsApp: 0821-1500-319. Instagram: @pesantrenagro.'
+});
+const campaignTitles=new Set([...choices.slice(0,6).map(c=>c[0]),'Zakat Maal','Wakaf Sarana Ibadah','Wakaf Pembangunan Asrama Yatim']);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const track=$('banner-track'),scroller=$('scroller'),drawer=$('drawer'),view=$('page-view');
 const slidePic=i=>`assets/banner-${i+1}.webp`;
@@ -71,23 +43,23 @@ const clean=q=>q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const slug=q=>clean(q).replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const detail=t=>`#detail/${slug(t)}`;
 const catalog=[
-  {key:'pilar',title:cards[0][0],items:cards[0].slice(1),image:2,note:'Lima fokus pembinaan selama satu tahun Program I’dad.'},
-  {key:'program',title:cards[1][0],items:cards[1].slice(1),image:0,note:'Kenali tujuan program, lingkungan asrama, dan cara pembinaannya.'},
-  {key:'fasilitas',title:cards[2][0],items:cards[2].slice(1),image:1,note:'Lihat yang disediakan selama program dan yang perlu disiapkan santri.'},
-  {key:'syarat',title:cards[3][0],items:cards[3].slice(1),image:3,note:'Periksa kelayakan awal sebelum membuka formulir pendaftaran.'},
-  {key:'beasiswa',title:cards[4][0],items:cards[4].slice(1),image:0,note:'Rekomendasi tidak menjamin penerimaan universitas atau pendanaan di Mesir.'},
-  {key:'faq',title:cards[5][0],items:cards[5].slice(1),image:3,note:'Jawaban singkat tentang biaya, durasi, dan alur pendaftaran.'}
+  {key:'program',title:'Program Donasi',items:choices.slice(0,6).map(c=>c[0]),image:0,note:'Kenali program dan kebutuhan Pesantren Agro Bunyanun Marshush.'},
+  {key:'pilihan',title:'Program Pilihan',items:['Zakat Maal','Wakaf Sarana Ibadah','Wakaf Pembangunan Asrama Yatim'],image:2,note:'Pilihan zakat dan wakaf yang tercantum di situs resmi. Cek ketersediaan kampanye kepada pengurus.'},
+  {key:'artikel',title:'Artikel',items:['Kabar Pesantren'],image:1,note:'Baca kabar dan artikel dari situs resmi pesantren.'},
+  {key:'zakat',title:'Zakat',items:['Zakat Maal'],image:2,note:'Untuk menghitung zakat, gunakan kalkulator di situs resmi.'},
+  {key:'kemitraan',title:'Corporate Social Responsibility (CSR)',items:['Dukungan CSR'],image:3,note:'Informasi dukungan perusahaan untuk pesantren.'},
+  {key:'panduan',title:'Panduan Donasi',items:['Cara Berdonasi','Video Inspiratif','Doa-doa Orang Baik'],image:2,note:'Panduan untuk donatur dan tautan informasi pesantren.'}
 ];
 const topics=new Map();
-for(const group of catalog)for(const t of group.items)topics.set(slug(t), {t,group,desc:descriptions[t]||choices.find(c=>c[0]===t)?.[3]});
-for(const t of ['Profil Pesantren','Kontak Panitia'])topics.set(slug(t),{t,desc:descriptions[t]});
+for(const group of catalog)for(const t of group.items)if(!topics.has(slug(t)))topics.set(slug(t), {t,group,desc:descriptions[t]});
+for(const t of ['Profil Pesantren','Kontak Pengurus'])topics.set(slug(t),{t,desc:descriptions[t]});
 const byGroup=key=>catalog.find(x=>x.key===key);
 const toGroup=key=>`#jelajah/${key}`;
-const categoryLinks=['#jelajah/program',detail('Bahasa Arab'),detail('Tahfizh'),detail('Kitab Kuning'),detail('Ilmu Alat'),'#jelajah/fasilitas','#jelajah/beasiswa','#jelajah/syarat'];
+const categoryLinks=[...choices.slice(0,6).map(c=>detail(c[0])),toGroup('zakat'),toGroup('program')];
 const thumb=(src,alt='')=>`<img src="${src}" loading="lazy" decoding="async" alt="${alt}">`;
 function getSlide(i,clone=false){
  const [k,t,d,art]=banners[i];
- const href=['#jelajah/program','#jelajah/fasilitas','#jelajah/pilar','#jelajah/syarat'][i];
+ const href=[detail('Hadiah Quran'),detail('Mencetak 1.000 Ulama'),detail('Sedekah Subuh'),detail('Bangun Pesantren')][i];
  return `<a class="banner banner-${art}" data-real="${i}" ${clone?'aria-hidden="true" tabindex="-1"':'aria-label="'+t+'"'} href="${href}" draggable="false">${thumb(slidePic(art))}<span class="banner-copy"><small>${k}</small><strong>${t}</strong><em>${d}</em></span></a>`;
 }
 const count=banners.length;
@@ -169,27 +141,23 @@ setInterval(()=>{
 $('categories').innerHTML=choices.map(([t,i,c],n)=>`<a href="${categoryLinks[n]}"><span class="category-icon" style="--icon:${c}">${ico(i)}</span>${t}</a>`).join('');
 const header=(group,label=group.title)=>`<div class="section-title"><h2>${label}</h2><a class="textlink" href="${toGroup(group.key)}">Lihat Semua</a></div>`;
 const wide=group=>`<a class="wide-btn" href="${toGroup(group.key)}">Lihat ${group.title}</a>`;
-const posterChoice={
- 'Persiapan Satu Tahun':0,'Lingkungan Pesantren':1,'Pendampingan Intensif':2,'Persiapan Kuliah di Mesir':3,
- 'Bahasa Arab':2,'Ilmu Alat':3,'Kitab Kuning':2,'Tahfizh':1,'Akhlak & Kepribadian':0,
- 'SPP Bulanan Gratis':0,'Asrama Santri':1,'Konsumsi Harian':1,'Kitab dan Modul':2
-};
+const posterChoice={'Hadiah Quran':0,'Mencetak 1.000 Ulama':1,'Sedekah Subuh':2,'Bangun Pesantren':3};
 const artFor=(t,group,i)=>slidePic(posterChoice[t]??((group.image+i)%4));
-const cardRail=(g,kind)=>`<div class="rail" tabindex="0" aria-label="Geser ${g.title}">${g.items.map((t,i)=>`<article class="tile ${kind==='program'?'pillar-card':''}"><a class="tile-open" href="${detail(t)}">${thumb(artFor(t,g,i))}${kind==='program'?`<span class="tag">Pilar ${i+1}</span>`:''}<div class="tile-body"><h3>${t}</h3><span class="${kind==='program'?'tile-action':'textlink'}">${kind==='program'?'Lihat Program':'Baca selengkapnya'}</span></div></a></article>`).join('')}</div>`;
+const cardRail=(g,kind)=>`<div class="rail" tabindex="0" aria-label="Geser ${g.title}">${g.items.map((t,i)=>`<article class="tile ${kind==='program'?'pillar-card':''}"><a class="tile-open" href="${detail(t)}">${thumb(artFor(t,g,i))}${kind==='program'?`<span class="tag">Program ${i+1}</span>`:''}<div class="tile-body"><h3>${t}</h3><span class="${kind==='program'?'tile-action':'textlink'}">${kind==='program'?'Lihat Program':'Baca selengkapnya'}</span></div></a></article>`).join('')}</div>`;
 const textRows=g=>g.items.map((t,i)=>`<a class="news-row" href="${detail(t)}">${thumb(artFor(t,g,i))}<span><strong>${t}</strong><small>${g.title}</small></span></a>`).join('');
-const faqRows=byGroup('faq').items.map(t=>`<a class="faq-row" href="${detail(t)}">${ico('info')}<span>${t}</span>${ico('arrow-right')}</a>`).join('');
-const pg=byGroup('program'),cur=byGroup('pilar'),f=byGroup('fasilitas'),sr=byGroup('syarat'),g=byGroup('beasiswa'),fq=byGroup('faq');
+const faqRows=['Cara Berdonasi','Video Inspiratif','Doa-doa Orang Baik'].map(t=>`<a class="faq-row" href="${detail(t)}">${ico('info')}<span>${t}</span>${ico('arrow-right')}</a>`).join('');
+const articles=byGroup('artikel'),pg=byGroup('program'),featured=byGroup('pilihan'),zakat=byGroup('zakat'),csr=byGroup('kemitraan'),guide=byGroup('panduan');
 $('sections').innerHTML=
-`<section class="section" id="kisah">${header(pg)}${cardRail(pg,'story')}</section>
-<section class="section" id="program">${header(cur)}${cardRail(cur,'program')}${wide(cur)}</section>
-<section class="section" id="berita">${header(f)}${textRows(f)}</section>
-<section class="section" id="artikel">${header(sr)}${textRows(sr)}</section>
-<section class="section" id="kemitraan">${header(g,'Kualifikasi Beasiswa')}<div class="feature">${thumb(slidePic(0))}<div><h3>Jalur Rekomendasi ke Al-Azhar</h3><p>Penilaian berlangsung selama pembinaan. Rekomendasi bukan jaminan diterima atau mendapat beasiswa.</p><a class="feature-link" href="${toGroup('beasiswa')}">Lihat Kriteria</a></div></div></section>
-<section class="section" id="video">${header(fq)}<div class="faq-rows">${faqRows}</div></section>
-<section class="section" id="cerita"><div class="section-title"><h2>Visi Pesantren</h2></div><div class="vision"><p>Mencetak satu juta penghafal Al-Qur’an dan seribu ulama.</p><a class="textlink" href="${detail('Profil Pesantren')}">Profil Pesantren</a></div></section>
-<section id="syarat" class="section"><div class="section-title"><h2>Informasi Pendaftaran</h2></div><div class="app-box">${ico('graduation-cap')}<h3>Program Persiapan Kuliah</h3><p>Untuk kelas 12 dan lulusan SMA, MA, SMK, atau sederajat.</p><a class="app-link" id="apply-now" href="${REGISTRATION_URL}">Isi Formulir Pendaftaran</a></div></section>`;
+`<section class="section" id="kisah">${header(articles,'Bacaan Inspiratif')}${cardRail(articles,'story')}</section>
+<section class="section" id="program">${header(pg)}${cardRail(pg,'program')}${wide(pg)}</section>
+<section class="section" id="berita">${header(featured)}${textRows(featured)}</section>
+<section class="section" id="artikel">${header(zakat)}${textRows(zakat)}</section>
+<section class="section" id="kemitraan">${header(csr)}<div class="feature">${thumb(slidePic(0))}<div><h3>Dukungan CSR</h3><p>Hubungi pengurus untuk membahas dukungan perusahaan bagi program pesantren.</p><a class="feature-link" href="${detail('Dukungan CSR')}">Info Kemitraan</a></div></div></section>
+<section class="section" id="video">${header(guide,'Informasi Donatur')}<div class="faq-rows">${faqRows}</div></section>
+<section class="section" id="cerita"><div class="section-title"><h2>Doa-doa Orang Baik</h2></div><div class="vision"><p>Lihat doa dan kabar program dari situs resmi pesantren.</p><a class="textlink" href="${detail('Doa-doa Orang Baik')}">Lihat Informasi</a></div></section>
+<section id="syarat" class="section"><div class="section-title"><h2>Salurkan Donasi</h2></div><div class="app-box">${ico('hand-heart')}<h3>Donasi untuk Pesantren</h3><p>Isi nominal dan data diri untuk melihat langkah berikutnya.</p><a class="app-link" id="apply-now" href="${DONATION_URL}">Buka Formulir Donasi</a></div></section>`;
 $('drawer-links').innerHTML=[
- ['Beranda','#beranda'],['Profil Pesantren',detail('Profil Pesantren')],['Tentang Program',toGroup('program')],['5 Pilar Pembinaan',toGroup('pilar')],['Fasilitas',toGroup('fasilitas')],['Syarat Calon Santri',toGroup('syarat')],['Kualifikasi Beasiswa',toGroup('beasiswa')],['Pertanyaan Umum',toGroup('faq')],['Kontak Panitia',detail('Kontak Panitia')]
+ ['Beranda','#beranda'],['Program Donasi',toGroup('program')],['Artikel',toGroup('artikel')],['Kalkulator Zakat',CALCULATOR],['Donasi',DONATION_URL],['Profil Pesantren',detail('Profil Pesantren')],['Kontak Pengurus',detail('Kontak Pengurus')]
 ].map(([t,u])=>`<a href="${u}">${t}</a>`).join('');
 
 let raf=0;
@@ -235,18 +203,22 @@ const locBase=()=>location.pathname+location.search;
 const tabsState=()=>history.state?.[historyKey] ? history.state : {[historyKey]:true,depth:0,homeY:0,viewY:0,q:''};
 let route='',lastHomeTrigger=null;
 const actionsFor=t=>{
- if(t==='Kontak Panitia')return `<a class="view-action" href="${wa}">Hubungi Panitia di WhatsApp</a>`;
- if(t==='Bagaimana Cara Mendaftar?')return `<a class="view-action" href="${REGISTRATION_URL}">Isi Formulir Pendaftaran</a>`;
+ if(['Kontak Pengurus','Dukungan CSR'].includes(t))return `<a class="view-action" href="${wa}">Hubungi Pengurus di WhatsApp</a>`;
+ if(t==='Kabar Pesantren')return `<a class="view-action" href="${ORIGINAL}/artikel/">Baca Artikel di Situs Resmi</a>`;
+ if(t==='Video Inspiratif')return `<a class="view-action" href="${VIDEO}">Buka Kanal YouTube</a>`;
+ if(t==='Doa-doa Orang Baik')return `<a class="view-action" href="${ORIGINAL}/">Buka Situs Resmi</a>`;
+ if(t==='Zakat Maal')return `<a class="view-action" href="${CALCULATOR}">Buka Kalkulator Zakat</a>`;
+ if(campaignTitles.has(t))return `<a class="view-action" href="${ORIGINAL}/program/">Cek Program di Situs Resmi</a>`;
+ if(t==='Cara Berdonasi')return `<a class="view-action" href="${DONATION_URL}">Buka Formulir Donasi</a>`;
  return '';
 };
 const listItem=item=>`<a class="view-result" href="${detail(item.t)}"><div><strong>${item.t}</strong><small>${item.group?.title||'Informasi Pesantren'}</small></div>${ico('arrow-right')}</a>`;
-const searchTags=['Bahasa Arab','Biaya','Syarat','Beasiswa','Tahfizh'];
+const searchTags=['Quran','Sedekah','Orang Tua Asuh','Wakaf','Zakat'];
 function matchTopic(item,words){
- const aliases={Biaya:'spp kitab modul biaya',Syarat:'syarat masuk kelas 12 lulusan pendaftaran',Beasiswa:'rekomendasi beasiswa'};
  const hay=clean([item.t,item.desc,item.group?.title,item.group?.key].filter(Boolean).join(' '));
  const q=clean(words.trim());
  if(hay.includes(q))return true;
- return Boolean(aliases[words.trim()]?.split(' ').some(k=>hay.includes(k)));
+ return false;
 }
 function renderSearch(state,focus){
  viewTitle.textContent='Cari Program';
@@ -257,12 +229,12 @@ function renderSearch(state,focus){
   const q=input.value.trim();
   if(!q){
    status.textContent='';
-   results.innerHTML=`<div class="search-idle">${ico('search')}<h3>Mulai Pencarian Anda</h3><p>Temukan program, fasilitas, syarat, dan beasiswa.</p><div class="suggestions">${searchTags.map((t,i)=>`<button type="button" data-suggest="${i}">${t}</button>`).join('')}</div></div>`;
+   results.innerHTML=`<div class="search-idle">${ico('search')}<h3>Mulai Pencarian Anda</h3><p>Temukan program donasi dan informasi pesantren.</p><div class="suggestions">${searchTags.map((t,i)=>`<button type="button" data-suggest="${i}">${t}</button>`).join('')}</div></div>`;
    return;
   }
   const found=[...topics.values()].filter(x=>matchTopic(x,q));
   status.textContent=found.length+' hasil pencarian';
-  if(!found.length){results.innerHTML='<div class="search-idle"><h3>Belum ada hasil</h3><p>Coba kata lain, misalnya Tahfizh, SPP, atau Beasiswa.</p></div>';return;}
+  if(!found.length){results.innerHTML='<div class="search-idle"><h3>Belum ada hasil</h3><p>Coba kata lain, misalnya Qur’an, Sedekah, atau Zakat.</p></div>';return;}
   results.innerHTML=`<h3 class="results-title">Hasil pencarian</h3><div class="view-list">${found.map(listItem).join('')}</div>`;
  };
  input.addEventListener('input',()=>{history.replaceState({...tabsState(),q:input.value,viewY:0},'',location.href);view.scrollTop=0;paint();});
@@ -278,7 +250,7 @@ function renderCatalog(key){
  const g=byGroup(key);
  if(!g){renderMissing();return;}
  viewTitle.textContent=g.title;
- viewBody.innerHTML=`<div class="view-cover">${thumb(slidePic(g.image))}<span>Ilustrasi</span></div><p class="view-summary">${g.note}</p><div class="view-list">${g.items.map(t=>listItem(topics.get(slug(t)))).join('')}</div>${key==='syarat'?'<a class="view-action" href="'+REGISTRATION_URL+'">Isi Formulir Pendaftaran</a>':''}`;
+ viewBody.innerHTML=`<div class="view-cover">${thumb(slidePic(g.image))}<span>Ilustrasi</span></div><p class="view-summary">${g.note}</p><div class="view-list">${g.items.map(t=>listItem(topics.get(slug(t)))).join('')}</div>${key==='zakat'?'<a class="view-action" href="'+CALCULATOR+'">Buka Kalkulator Zakat</a>':''}`;
 }
 function renderDetail(key){
  const item=topics.get(key);
@@ -323,7 +295,7 @@ function back(){
  renderRoute('');
 }
 $('view-back').onclick=back;
-$('help').onclick=()=>go(detail('Kontak Panitia'),$('help'));
+$('help').onclick=()=>go(detail('Kontak Pengurus'),$('help'));
 window.addEventListener('popstate',()=>renderRoute(routeFrom(),{focus:true}));
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&route){e.preventDefault();back();}});
 document.addEventListener('click',e=>{
