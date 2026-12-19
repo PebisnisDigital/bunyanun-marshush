@@ -12,3 +12,31 @@ CREATE TABLE IF NOT EXISTS bun_donations (
  INDEX bun_donations_newest_idx (created_at,id),
  CHECK ((status='verified') = (settlement_ref IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+;
+CREATE TABLE IF NOT EXISTS bun_admin (
+ id TINYINT UNSIGNED PRIMARY KEY,
+ password_hash VARCHAR(255) CHARACTER SET ascii NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bun_auth_limits (
+ bucket VARCHAR(80) CHARACTER SET ascii PRIMARY KEY, tries INT UNSIGNED NOT NULL,
+ expires_at DATETIME NOT NULL, INDEX (expires_at)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS bun_articles (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ slug VARCHAR(140) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+ title VARCHAR(140) NOT NULL, excerpt VARCHAR(280) NOT NULL, body MEDIUMTEXT NOT NULL,
+ cover_url VARCHAR(1000) NULL,
+ on_home TINYINT NOT NULL DEFAULT 1,
+ published_at DATETIME NULL,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX published_home (published_at,on_home)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bun_analytics_settings (
+ id TINYINT UNSIGNED PRIMARY KEY, enabled TINYINT NOT NULL DEFAULT 0,
+ ga_id VARCHAR(24) CHARACTER SET ascii NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS bun_traffic_daily (
+ traffic_day DATE NOT NULL, page ENUM('beranda','artikel') NOT NULL,
+ views BIGINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY(traffic_day,page)
+) ENGINE=InnoDB;

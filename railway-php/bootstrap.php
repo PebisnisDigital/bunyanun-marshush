@@ -5,7 +5,7 @@ require __DIR__.'/database.php';
 if (setting('DB_HOST') === '') exit(1);
 for($i=0;$i<24;$i++){
     try {
-        db()->exec(file_get_contents(__DIR__.'/schema.sql'));
+        foreach (explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql) if(trim($sql)!=='') db()->exec($sql);
         checkDatabase(); echo "MySQL schema ready\n"; exit(0);
     } catch (Throwable $e) {sleep(3);}
 }
