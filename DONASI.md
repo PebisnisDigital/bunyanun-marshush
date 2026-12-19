@@ -1,9 +1,9 @@
 # Modul donasi Bunyanun Marshush
 
-Basis: V3.1, tanpa mengubah navigasi pendaftaran santri. Tambahan tombol Donasi, halaman /donasi/, dan /donasi/?admin. Tidak ada layanan payment gateway. Pengurus memeriksa mutasi rekening atau riwayat QRIS resmi dan memasukkan referensi transaksi yang unik. Hanya donasi yang terverifikasi dihitung; pengiriman ulang ID sama tidak membuat baris kedua.
+Beranda Vercel adalah katalog program donasi. Halaman pendaftaran santri V3.1 tetap di /v3/index.html. /donasi/?program=<id> membawa pilihan program ke formulir dan rekam donasi; /donasi/?admin tetap untuk pengurus. Tidak ada layanan payment gateway. Pengurus memeriksa mutasi rekening atau riwayat QRIS resmi dan memasukkan referensi transaksi yang unik. Hanya donasi yang terverifikasi dihitung; pengiriman ulang ID sama tidak membuat baris kedua.
 
 ## Sebelum donasi dibuka
-Alamat utama .vercel.app dan URL peninjauan Vercel yang cocok persis selalu menampilkan formulir uji tanpa tujuan bayar aktif. Simulasi tersimpan di browser peninjau. Di luar alamat review, tanpa DONASI_LIVE dan konfigurasi lengkap, pembayaran sungguhan belum dibuka.
+Pada versi review Vercel, pembayaran tidak aktif. Formulir dapat ditinjau, tetapi tidak menampilkan rekening atau QRIS dan tidak mengirim data. Jangan menambahkan host review ke DONASI_HOSTS.
 
 ## Sebelum produksi
 - Dapatkan persetujuan pesantren atas penerima, penggunaan QRIS, dan cek kewajiban izin serta pelaporan sebelum meminta donasi publik.

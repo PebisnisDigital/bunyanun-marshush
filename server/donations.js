@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import {programById} from '../donasi/programs.js';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const digest = x=>createHash('sha256').update(x).digest();
-const view = ({id,amount,method,status,created_at,reviewed_at})=>({id,amount,method,status,created_at,reviewed_at});
+const view = ({id,amount,method,status,campaign,created_at,reviewed_at})=>({id,amount,method,status,campaign,created_at,reviewed_at});
 const base = (status, body)=>({status,body});
 export function config(env,host='') {
  const allowed=(env.DONASI_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
@@ -24,7 +25,7 @@ export function contact(data) {
 export async function handle({ action, method, data={}, auth='', host='' }, { env, db }) {
  const conf=config(env,host);
  if (method==='GET' && action==='config') {
-  if(conf.mode==='live'){try{await db.query('SELECT id,email,whatsapp FROM bun_donations LIMIT 0');}catch{return base(200,{mode:'unavailable'});}}
+  if(conf.mode==='live'){try{await db.query('SELECT id,email,whatsapp,campaign FROM bun_donations LIMIT 0');}catch{return base(200,{mode:'unavailable'});}}
   return base(200,conf);
  }
  if (conf.mode!=='live') return base(503,{error:'Pencatatan donasi sungguhan belum aktif.'});
@@ -35,11 +36,13 @@ export async function handle({ action, method, data={}, auth='', host='' }, { en
   if(!contacts)return base(400,{error:'Masukkan email dan nomor WhatsApp yang valid.'});
   if(data.method==='qris'&&!conf.qris)return base(400,{error:'QRIS belum tersedia.'});
   if (!uuid.test(data.id)||!Number.isSafeInteger(data.amount)||data.amount<1000||data.amount>100000000||!['transfer','qris'].includes(data.method)||payer.length<2||payer.length>90||/[\x00-\x1f\x7f]/.test(payer)) return base(400,{error:'Periksa nominal, metode, dan nama pengirim.'});
-  const params=[data.id,data.amount,data.method,payer,contacts.email,contacts.wa];
-  const result=await db.query('INSERT INTO bun_donations(id,amount,method,payer,email,whatsapp) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING RETURNING *',params);
+  const campaign=data.campaign??null;
+  if(campaign!==null&&!programById(campaign))return base(400,{error:'Program donasi tidak dikenali.'});
+  const params=[data.id,data.amount,data.method,payer,contacts.email,contacts.wa,campaign];
+  const result=await db.query('INSERT INTO bun_donations(id,amount,method,payer,email,whatsapp,campaign) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING RETURNING *',params);
   if(result.rows.length) return base(201,view(result.rows[0]));
   const existing=(await db.query('SELECT * FROM bun_donations WHERE id=$1',[data.id])).rows[0];
-  if(!existing||existing.amount!==data.amount||existing.method!==data.method||existing.payer!==payer||existing.email!==contacts.email||existing.whatsapp!==contacts.wa) return base(409,{error:'Kode ini sudah tercatat dengan rincian berbeda.'});
+  if(!existing||existing.campaign!==campaign||existing.amount!==data.amount||existing.method!==data.method||existing.payer!==payer||existing.email!==contacts.email||existing.whatsapp!==contacts.wa) return base(409,{error:'Kode ini sudah tercatat dengan rincian berbeda.'});
   return base(200,view(existing));
  }
  if(action==='status' && method==='GET'){

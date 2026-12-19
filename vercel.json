@@ -9,7 +9,7 @@
     },
     {
       "src": "^/$",
-      "dest": "/v3/index.html"
+      "dest": "/portal/index.html"
     },
     {
       "src": "^/(styles\\.css|app\\.js|assets/.+)$",

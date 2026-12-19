@@ -9,3 +9,5 @@ CREATE INDEX IF NOT EXISTS bun_donations_newest_idx ON bun_donations(created_at 
 
 ALTER TABLE bun_donations ADD COLUMN IF NOT EXISTS email text;
 ALTER TABLE bun_donations ADD COLUMN IF NOT EXISTS whatsapp text;
+
+ALTER TABLE bun_donations ADD COLUMN IF NOT EXISTS campaign text;
