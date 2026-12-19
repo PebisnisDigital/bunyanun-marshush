@@ -1,11 +1,7 @@
-import {programById} from './programs.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const states={pending:'Menunggu verifikasi',verified:'Donasi terverifikasi',rejected:'Konfirmasi ditolak'};
-const params=new URLSearchParams(location.search);
-const isAdmin=params.has('admin');
-const campaign=programById(params.get('program'));
-if(campaign) $('chosenProgram').textContent=campaign.name;
+const isAdmin=new URLSearchParams(location.search).has('admin');
 let config, draft, adminKey='';
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 async function api(action,{id,key,data}={}){
@@ -19,7 +15,7 @@ function moveTo(id){const node=$(id);node.hidden=false;node.querySelector('h2')?
 function donorError(e){$('donorError').textContent=e.message;$('donorError').scrollIntoView({block:'nearest'});}
 function showResult(d){
  $('resultLabel').textContent=states[d.status];
- $('resultDetails').textContent=(programById(d.campaign)?.name ? programById(d.campaign).name+' · ' : '')+fmt(d.amount)+' · '+(d.method==='qris'?'QRIS':'Transfer bank')+(d.status==='pending'?'. Pengurus belum memverifikasi pembayaran.':'');
+ $('resultDetails').textContent=fmt(d.amount)+' · '+(d.method==='qris'?'QRIS':'Transfer bank')+(d.status==='pending'?'. Pengurus belum memverifikasi pembayaran.':'');
  $('donationId').textContent=d.id;moveTo('result');
 }
 async function copy(value,btn){try{await navigator.clipboard.writeText(value);btn.textContent='Tersalin';}catch{btn.textContent='Salin manual dari teks di atas';}}
@@ -48,7 +44,7 @@ $('start').onsubmit=e=>{
  const email=$('email').value.trim();let wa=$('wa').value.trim().replace(/[\s()-]/g,''); if(/^08/.test(wa))wa='+62'+wa.slice(1);if(/^628/.test(wa))wa='+'+wa;
  if(!/^\+628[0-9]{7,11}$/.test(wa)){donorError(Error('Periksa nomor WhatsApp. Gunakan awalan 08 atau +62.'));$('wa').focus();return;}
  if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000||payer.length<2){donorError(Error('Periksa nominal dan nama pengirim.'));return;}
- if(!draft||draft.amount!==amount||draft.method!==method||draft.payer!==payer||draft.email!==email||draft.wa!==wa)draft={id:crypto.randomUUID(),amount,payer,method,email,wa,campaign:campaign?.id??null};
+ if(!draft||draft.amount!==amount||draft.method!==method||draft.payer!==payer||draft.email!==email||draft.wa!==wa)draft={id:crypto.randomUUID(),amount,payer,method,email,wa};
  $('result').hidden=true;$('start').hidden=true;showPayment();moveTo('payment');
 };
 $('confirm').onclick=async e=>{
@@ -72,7 +68,7 @@ async function refresh(){
  $('entries').replaceChildren();
  if(!data.rows.length)$('entries').append(el('p','Belum ada konfirmasi.'));
  for(const d of data.rows){
-  const row=el('article','');row.append(el('strong',(programById(d.campaign)?.name ? programById(d.campaign).name+' · ' : '')+fmt(d.amount)+' · '+(d.method==='qris'?'QRIS':'Transfer bank')),el('p',d.payer+' · '+states[d.status]),el('p',new Intl.DateTimeFormat('id-ID',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(d.created_at))+' WIB'),el('code',d.id));if(d.email)row.append(el('p','Email: '+d.email));if(d.whatsapp)row.append(el('p','WhatsApp: '+d.whatsapp));if(d.settlement_ref)row.append(el('p','Ref: '+d.settlement_ref));
+  const row=el('article','');row.append(el('strong',fmt(d.amount)+' · '+(d.method==='qris'?'QRIS':'Transfer bank')),el('p',d.payer+' · '+states[d.status]),el('p',new Intl.DateTimeFormat('id-ID',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(new Date(d.created_at))+' WIB'),el('code',d.id));if(d.email)row.append(el('p','Email: '+d.email));if(d.whatsapp)row.append(el('p','WhatsApp: '+d.whatsapp));if(d.settlement_ref)row.append(el('p','Ref: '+d.settlement_ref));
   if(d.status==='pending'){
    const form=el('form','');const label=el('label','Referensi mutasi bank / QRIS');const ref=el('input','');ref.maxLength=100;ref.placeholder='Nomor referensi transaksi asli';label.append(ref);
    const accept=el('button','Verifikasi'),reject=el('button','Tolak');accept.type=reject.type='button';accept.className=reject.className='secondary';form.onsubmit=e=>e.preventDefault();
