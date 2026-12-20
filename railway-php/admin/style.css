@@ -432,6 +432,6 @@ button{max-width:100%;padding:7px 11px}
 .tutorial-body .tutorial-link:hover{background:var(--brand-tint)}
 
 .tutorial-shot{margin:10px 0 12px}
-.tutorial-shot a{display:block;border:1px solid var(--brand-line);border-radius:10px;background:var(--brand-wash);overflow:hidden}
+.tutorial-shot a{display:block;border:4px solid #000;border-radius:10px;background:var(--brand-wash);overflow:hidden}
 .tutorial-shot img{display:block;width:100%;height:auto}
 .tutorial-shot figcaption{margin-top:4px;color:var(--muted);font-size:.75rem}
