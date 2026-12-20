@@ -6,6 +6,8 @@ require '/opt/bunyanun/article-editor.php';
 require '/opt/bunyanun/google-seo.php';
 require '/opt/bunyanun/google-seo-actions.php';
 require '/opt/bunyanun/admin-team.php';
+require '/opt/bunyanun/programs.php';
+require '/opt/bunyanun/programs-admin.php';
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: same-origin');
 header('X-Frame-Options: DENY');
@@ -62,7 +64,9 @@ $staffId=$authorized?(int)($_SESSION['staff_id']??0):0;
 $staff=null;$role='';$allowedTabs=[];
 $inviteMode=($_GET['invite']??null)==='1'||($_POST['action']??null)==='staff-activate';
 $err='';$blocked=false;
-$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan'],true)?$_GET['tab']:'donasi';
+$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan','program'],true)?$_GET['tab']:'donasi';
+$teamSettings=$tab==='admin'||($tab==='pengaturan'&&($_GET['area']??null)==='tim');
+if($tab==='admin')$tab='pengaturan';
 $flash=$_SESSION['flash']??'';unset($_SESSION['flash']);
 $setupReady=false;
 try {
@@ -117,6 +121,7 @@ try {
         $err='Email atau sandi tidak valid.';
       }
    } elseif(!$authorized) {http_response_code(403);exit('Masuk sebagai admin terlebih dahulu.');}
+   elseif($action==='program-save'){bunProgramSave($staffId,(int)($_SESSION['admin_rev']??0));}
    elseif(str_starts_with($action,'payment-')){bunSavePayment($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif(str_starts_with($action,'team-')){bunStaffAdminAction($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif($action==='logout'){
@@ -260,7 +265,7 @@ try {
     $matched=(int)$totals['total'];$perPage=25;$lastPage=max(1,(int)ceil($matched/$perPage));
     $rawPage=$_GET['p']??'1';$page=is_string($rawPage)&&ctype_digit($rawPage)?max(1,min($lastPage,(int)$rawPage)):1;
     $offset=($page-1)*$perPage;
-    $rows=query("SELECT payer,email,whatsapp,created_at,amount FROM bun_donations WHERE status='verified' ORDER BY created_at DESC,id DESC LIMIT $perPage OFFSET $offset")->fetchAll();
+    $rows=query("SELECT d.payer,d.email,d.whatsapp,d.created_at,d.amount,p.title AS program_title FROM bun_donations d LEFT JOIN bun_donation_program_links l ON l.donation_id=d.id LEFT JOIN bun_programs p ON p.id=l.program_id WHERE d.status='verified' ORDER BY d.created_at DESC,d.id DESC LIMIT $perPage OFFSET $offset")->fetchAll();
  }
  if($authorized&&$tab==='artikel'){
     $list=query('SELECT a.id,a.slug,a.title,a.on_home,a.published_at,a.updated_at,m.category,m.seo_score FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id ORDER BY a.updated_at DESC,a.id DESC LIMIT 100')->fetchAll();
@@ -268,7 +273,22 @@ try {
     $edit=$editId>0?query('SELECT a.*,m.category,m.seo_title,m.focus_keyword,m.cover_alt,m.formatted FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id WHERE a.id=?',[$editId])->fetch():[];
     if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$existing['slug']??field('slug'),'cover_url'=>$existing&&$useSaved&&field('cover')===''?$existing['cover_url']:field('cover'),'category'=>field('category'),'seo_title'=>field('seo_title'),'focus_keyword'=>field('focus_keyword'),'cover_alt'=>field('cover_alt'),'formatted'=>field('format_article')==='yes','on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
  }
- if($authorized&&$tab==='admin'){
+ if($authorized&&$tab==='program'){
+    if(($_GET['asset']??null)==='cover'){
+       $previewId=is_string($_GET['id']??null)&&preg_match('/^[1-9][0-9]{0,9}$/D',$_GET['id'])?(int)$_GET['id']:0;
+       $row=$previewId?query('SELECT mime,image FROM bun_program_media WHERE program_id=?',[$previewId])->fetch():false;
+       if(!$row||!in_array($row['mime'],BUN_PROGRAM_IMAGES,true)){http_response_code(404);exit;}
+       header('X-Content-Type-Options: nosniff');header('Content-Type: '.$row['mime']);header('Content-Length: '.strlen($row['image']));echo $row['image'];exit;
+    }
+    $pick=$_GET['filter']??null;$programFilter=is_string($pick)&&isset(BUN_PROGRAM_STATUS[$pick])?$pick:'all';
+    $where=$programFilter==='all'?'':' WHERE state=?';$args=$where?[$programFilter]:[];
+    $programPages=max(1,(int)ceil((int)query("SELECT COUNT(*) FROM bun_programs$where",$args)->fetchColumn()/25));
+    $num=$_GET['p']??'1';$programPage=is_string($num)&&ctype_digit($num)?max(1,min($programPages,(int)$num)):1;$programOffset=($programPage-1)*25;
+    $programRows=query("SELECT id,slug,title,state,listed FROM bun_programs$where ORDER BY updated_at DESC,id DESC LIMIT 25 OFFSET $programOffset",$args)->fetchAll();
+    $pickId=$_GET['edit']??null;
+    $programEdit=is_string($pickId)&&preg_match('/^[1-9][0-9]{0,9}$/D',$pickId)?query('SELECT * FROM bun_programs WHERE id=?',[(int)$pickId])->fetch():(($_GET['new']??null)==='1'?[]:null);
+ }
+ if($authorized&&$tab==='pengaturan'&&$teamSettings){
      $adminRows=query('SELECT id,display_name,email,role,enabled,password_hash IS NOT NULL AS activated FROM bun_staff ORDER BY id DESC LIMIT 200')->fetchAll();
      $ownerProfile=query('SELECT display_name,email FROM bun_admin_profile WHERE id=1')->fetch()?:[];
      $adminTab=($_GET['view']??null)==='riwayat'?'riwayat':'akun';
@@ -278,7 +298,7 @@ try {
      $audit=bunStaffHistory($auditDay,(int)($_GET['p']??1));
      $inviteLink=$_SESSION['team_invite']??null;unset($_SESSION['team_invite']);
  }
- if($authorized&&$tab==='pengaturan'){
+ if($authorized&&$tab==='pengaturan'&&!$teamSettings){
      $payment=bunPaymentSettings();$banks=bunBanksForSettings($payment);
      $publicPayment=bunPublicPaymentConfig();
      if(($_GET['asset']??null)==='qris'){
@@ -309,7 +329,7 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=13"><script src="/admin/setup.js?v=2" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=14"><script src="/admin/setup.js?v=2" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -324,7 +344,7 @@ try {
 <?php if($setupReady||$inviteMode):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
 <button><?=$inviteMode?'Aktifkan akun':($setupReady?'Buat akses':'Masuk')?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','admin'=>'Admin','pengaturan'=>'Pengaturan'][$tab])?></h1></header>
+<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','program'=>'Program','pengaturan'=>'Pengaturan'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -340,7 +360,7 @@ try {
 <table class="report-table">
 <thead><tr><th scope="col">No.</th><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">WhatsApp</th><th scope="col">Hari dan tanggal</th><th scope="col">Jumlah donasi</th></tr></thead>
 <tbody><?php foreach($rows as $i=>$r):?><tr>
-<td><?=esc($offset+$i+1)?></td><th scope="row"><?=esc($r['payer'])?></th><td><?=esc($r['email']?:'—')?></td><td><?=esc($r['whatsapp']?:'—')?></td><td><?=esc(donationDate($r['created_at']))?></td><td><?=esc(money($r['amount']))?></td>
+<td><?=esc($offset+$i+1)?></td><th scope="row"><?=esc($r['payer'])?><?php if($r['program_title']):?><small class="muted report-program"><?=esc($r['program_title'])?></small><?php endif;?></th><td><?=esc($r['email']?:'—')?></td><td><?=esc($r['whatsapp']?:'—')?></td><td><?=esc(donationDate($r['created_at']))?></td><td><?=esc(money($r['amount']))?></td>
 </tr><?php endforeach;?></tbody></table>
 </div>
 <nav class="actions report-pagination" aria-label="Halaman transaksi">
@@ -402,10 +422,14 @@ try {
 <?php if(!$list):?><p class="empty">Belum ada artikel. Tulis artikel pertama di formulir.</p><?php endif;?>
 <?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
 </section></div>
-<?php elseif($tab==='admin'):?>
-<?php require '/opt/bunyanun/admin-team-view.php'; ?>
+<?php elseif($tab==='program'):?>
+<?php require '/opt/bunyanun/programs-admin-view.php'; ?>
 <?php elseif($tab==='pengaturan'):?>
-<?php require '/opt/bunyanun/payment-settings-view.php'; ?>
+<nav class="analytics-tabs" aria-label="Menu Pengaturan">
+ <a href="/admin/?tab=pengaturan" <?=!$teamSettings?'aria-current="page"':''?>>Pembayaran</a>
+ <a href="/admin/?tab=pengaturan&amp;area=tim" <?=$teamSettings?'aria-current="page"':''?>>Tim Admin</a>
+</nav>
+<?php require $teamSettings?'/opt/bunyanun/admin-team-view.php':'/opt/bunyanun/payment-settings-view.php'; ?>
 <?php elseif($tab==='akun'):?>
 <section class="panel account-panel">
 <h2>Profil admin</h2>
@@ -452,7 +476,7 @@ try {
 <?php if($authorized&&!$blocked): ?>
 <?php $dockTabs=array_values(array_diff($allowedTabs,['akun'])); ?>
 <nav class="admin-dock" aria-label="Menu admin" data-items="<?=count($dockTabs)?>">
-<?php $navItems=['admin'=>['Admin','users'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'pengaturan'=>['Pengaturan','settings']]; ?>
+<?php $navItems=['program'=>['Program','panels-top-left'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'pengaturan'=>['Pengaturan','settings']]; ?>
 <?php foreach($navItems as $key=>[$caption,$icon]): if(!in_array($key,$dockTabs,true))continue;$primary=$key==='donasi'&&count($dockTabs)===5; ?>
 <a class="dock-item<?=$primary?' dock-primary':''?>" href="/admin/?tab=<?=$key?>" <?=$tab===$key?'aria-current="page"':''?>><?=$primary?'<span class="dock-disc">':''?><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#<?=$icon?>"></use></svg><?=$primary?'</span>':''?><span><?=esc($caption)?></span></a>
 <?php endforeach; ?>

@@ -5,7 +5,7 @@ const BUN_STAFF_ROLES=['superadmin'=>'Superadmin','admin'=>'Admin','editor'=>'Ed
 
 function bunRoleTabs(string $role): array {
     return match($role){
-       'superadmin'=>['admin','donasi','artikel','analytics','pengaturan','akun'],
+       'superadmin'=>['program','donasi','artikel','analytics','pengaturan','akun'],
        'admin'=>['donasi','artikel','analytics','akun'],
        'editor'=>['artikel','akun'],
        'marketing'=>['analytics','akun'],
@@ -14,6 +14,7 @@ function bunRoleTabs(string $role): array {
     };
 }
 function bunCanAct(string $role,string $action): bool {
+    if($action==='program-save')return $role==='superadmin';
     if(in_array($action,['logout','account-profile','account-password'],true))return $role!=='';
     if(str_starts_with($action,'team-')||str_starts_with($action,'payment-')||str_starts_with($action,'google-')||$action==='analytics-save')return $role==='superadmin';
     return in_array($action,['article-seo','article-save'],true)&&in_array('artikel',bunRoleTabs($role),true);
@@ -88,9 +89,9 @@ function bunStaffAdminAction(string $action,int $actor,int $actorRev): never {
         }else{db()->rollBack();http_response_code(400);exit('Aksi admin tidak tersedia.');}
         db()->commit();
         if(isset($link))$_SESSION['team_invite']=$link;
-        flash($message,'admin');
-    }catch(DomainException $e){if(db()->inTransaction())db()->rollBack();flash($e->getMessage(),'admin');}
-    catch(Throwable $e){if(db()->inTransaction())db()->rollBack();if($e instanceof PDOException&&(int)($e->errorInfo[1]??0)===1062)flash('Email ini sudah dipakai.','admin');throw $e;}
+        flash($message,'pengaturan&area=tim');
+    }catch(DomainException $e){if(db()->inTransaction())db()->rollBack();flash($e->getMessage(),'pengaturan&area=tim');}
+    catch(Throwable $e){if(db()->inTransaction())db()->rollBack();if($e instanceof PDOException&&(int)($e->errorInfo[1]??0)===1062)flash('Email ini sudah dipakai.','pengaturan&area=tim');throw $e;}
 }
 function bunActivateStaff(string $token,string $password): ?array {
     if(!preg_match('/^[0-9a-f]{64}$/D',$token))return null;

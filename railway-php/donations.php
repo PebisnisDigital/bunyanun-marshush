@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require '/opt/bunyanun/database.php';
+require '/opt/bunyanun/programs.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 function send(int $code,array $body): never {
@@ -27,6 +28,10 @@ try {
     $conf=publicConfig();
     if($action==='config' && $method==='GET'){
         if($conf['mode']==='live') try {checkDatabase();} catch(Throwable $e){send(200,['mode'=>'unavailable']);}
+        if(array_key_exists('program',$_GET)){
+            $campaign=bunPublishedProgram(strField($_GET,'program'));
+            $conf['program']=$campaign?['slug'=>$campaign['slug'],'title'=>$campaign['title'],'open'=>bunProgramAccepts($campaign)]:null;
+        }
         send(200,$conf);
     }
     if(!bunPaymentGate()||($action==='create'&&$conf['mode']!=='live')) errorResponse(503,'Pencatatan donasi sungguhan belum aktif.');
@@ -50,11 +55,28 @@ try {
         if($m==='qris' && !isset($conf['qris'])) errorResponse(400,'QRIS belum tersedia.');
         if($m==='transfer' && empty($conf['banks'])) errorResponse(400,'Transfer bank belum tersedia.');
         if(!isUuid($id)||!is_int($amount)||$amount<1000||$amount>100000000||!in_array($m,['transfer','qris'],true)||!preg_match('/^[^\x00-\x1f\x7f]{2,90}$/uD',$payer)) errorResponse(400,'Periksa nominal, metode, dan nama pengirim.');
+        $programSlug=strField($data,'program');
+        if(array_key_exists('program',$data)&&!bunProgramSlug($programSlug))errorResponse(400,'Program donasi tidak valid.');
         $created=true;
-        try {query('INSERT INTO bun_donations (id,amount,method,payer,email,whatsapp) VALUES (?,?,?,?,?,?)',[$id,$amount,$m,$payer,$email,$wa]);}
-        catch(PDOException $e){if(!isDuplicate($e))throw $e; $created=false;}
-        $row=query('SELECT * FROM bun_donations WHERE id=?',[$id])->fetch();
-        if(!$row||(int)$row['amount']!==$amount||$row['method']!==$m||$row['payer']!==$payer||$row['email']!==$email||$row['whatsapp']!==$wa) errorResponse(409,'Kode ini sudah tercatat dengan rincian berbeda.');
+        try {
+            db()->beginTransaction();
+            query('INSERT INTO bun_donations (id,amount,method,payer,email,whatsapp) VALUES (?,?,?,?,?,?)',[$id,$amount,$m,$payer,$email,$wa]);
+            if($programSlug!==''){
+                $campaign=bunPublishedProgram($programSlug,true);
+                if(!$campaign||!bunProgramAccepts($campaign)){
+                    db()->rollBack();
+                    errorResponse(400,'Program ini tidak menerima donasi.');
+                }
+                query('INSERT INTO bun_donation_program_links (donation_id,program_id) VALUES (?,?)',[$id,(int)$campaign['id']]);
+            }
+            db()->commit();
+        }catch(Throwable $e){
+            if(db()->inTransaction())db()->rollBack();
+            if(!($e instanceof PDOException)||!isDuplicate($e))throw $e;
+            $created=false;
+        }
+        $row=query('SELECT d.*,p.slug AS program_slug FROM bun_donations d LEFT JOIN bun_donation_program_links l ON l.donation_id=d.id LEFT JOIN bun_programs p ON p.id=l.program_id WHERE d.id=?',[$id])->fetch();
+        if(!$row||(int)$row['amount']!==$amount||$row['method']!==$m||$row['payer']!==$payer||$row['email']!==$email||$row['whatsapp']!==$wa||($row['program_slug']??'')!==$programSlug) errorResponse(409,'Kode ini sudah tercatat dengan rincian berbeda.');
         send($created?201:200,publicRow($row));
     }
     if($action==='status' && $method==='GET'){

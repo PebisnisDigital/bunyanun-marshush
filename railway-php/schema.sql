@@ -126,3 +126,38 @@ CREATE TABLE IF NOT EXISTS bun_payment_settings (
  qris_image MEDIUMBLOB NULL,
  qris_revision INT UNSIGNED NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bun_programs (
+ id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ slug VARCHAR(115) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+ title VARCHAR(145) NOT NULL,
+ summary VARCHAR(280) NULL,
+ body TEXT NOT NULL,
+ state ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
+ listed TINYINT(1) NOT NULL DEFAULT 1,
+ sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 10,
+ goal BIGINT UNSIGNED NULL,
+ ends_on DATE NULL,
+ legacy_cover VARCHAR(160) NULL,
+ legacy_collected BIGINT UNSIGNED NULL,
+ has_image TINYINT(1) NOT NULL DEFAULT 0,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX bun_program_public (state,listed,sort_order,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+;
+CREATE TABLE IF NOT EXISTS bun_program_media (
+ program_id INT UNSIGNED NOT NULL PRIMARY KEY,
+ mime VARCHAR(30) CHARACTER SET ascii NOT NULL,
+ image MEDIUMBLOB NOT NULL,
+ FOREIGN KEY (program_id) REFERENCES bun_programs(id)
+) ENGINE=InnoDB
+;
+CREATE TABLE IF NOT EXISTS bun_donation_program_links (
+ donation_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+ program_id INT UNSIGNED NOT NULL,
+ INDEX bun_program_donation_idx (program_id),
+ FOREIGN KEY (donation_id) REFERENCES bun_donations(id),
+ FOREIGN KEY (program_id) REFERENCES bun_programs(id)
+) ENGINE=InnoDB
+;

@@ -1,12 +1,14 @@
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const states={pending:'Menunggu verifikasi',verified:'Donasi terverifikasi',rejected:'Konfirmasi ditolak'};
-const isAdmin=new URLSearchParams(location.search).has('admin');
+const pageParams=new URLSearchParams(location.search);
+const isAdmin=pageParams.has('admin');
+const requestedProgram=isAdmin?null:pageParams.get('program');
 if(isAdmin){document.body.classList.remove('with-public-dock');document.querySelector('.public-dock')?.setAttribute('hidden','');}
 let config, draft, adminKey='';
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 async function api(action,{id,key,data}={}){
- const url=new URL('/api/donations',location.origin);url.searchParams.set('action',action);if(id)url.searchParams.set('id',id);
+ const url=new URL('/api/donations',location.origin);url.searchParams.set('action',action);if(id)url.searchParams.set('id',id);if(action==='config'&&requestedProgram!==null)url.searchParams.set('program',requestedProgram);
  const r=await fetch(url,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(key?{Authorization:'Bearer '+key}:{})},body:data?JSON.stringify(data):undefined,cache:'no-store'});
  let body;try{body=await r.json();}catch{throw Error('Layanan donasi belum tersedia.');}
  if(!r.ok)throw Error(body.error||'Layanan belum tersedia.');return body;
@@ -45,7 +47,7 @@ $('start').onsubmit=e=>{
  const email=$('email').value.trim();let wa=$('wa').value.trim().replace(/[\s()-]/g,''); if(/^08/.test(wa))wa='+62'+wa.slice(1);if(/^628/.test(wa))wa='+'+wa;
  if(!/^\+628[0-9]{7,11}$/.test(wa)){donorError(Error('Periksa nomor WhatsApp. Gunakan awalan 08 atau +62.'));$('wa').focus();return;}
  if(!Number.isSafeInteger(amount)||amount<1000||amount>100000000||payer.length<2){donorError(Error('Periksa nominal dan nama pengirim.'));return;}
- if(!draft||draft.amount!==amount||draft.method!==method||draft.payer!==payer||draft.email!==email||draft.wa!==wa)draft={id:crypto.randomUUID(),amount,payer,method,email,wa};
+ if(!draft||draft.amount!==amount||draft.method!==method||draft.payer!==payer||draft.email!==email||draft.wa!==wa)draft={id:crypto.randomUUID(),amount,payer,method,email,wa,...(config.program?{program:config.program.slug}:{})};
  $('result').hidden=true;$('start').hidden=true;showPayment();moveTo('payment');
 };
 $('confirm').onclick=async e=>{
@@ -88,6 +90,10 @@ try{
  const live=config.mode==='live';
  $('mode').hidden=live;
  $('mode').textContent='Pembayaran belum dibuka.';
+ if(requestedProgram!==null){
+  if(!config.program||!config.program.open){$('mode').hidden=false;throw Error('Program ini tidak menerima donasi. Kembali ke halaman Program untuk memilih program lain.');}
+  $('programName').textContent=config.program.title;
+ }
  $('trackLink').hidden=isAdmin||!live;
  $('track').hidden=!live;$('manage').hidden=!live;
  const transferRadio=$('methodChoice').querySelector('[value="transfer"]');

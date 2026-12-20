@@ -1,12 +1,12 @@
 <nav class="analytics-tabs" aria-label="Menu pengelolaan admin">
-<a href="/admin/?tab=admin" <?=$adminTab==='akun'?'aria-current="page"':''?>>Daftar admin</a>
-<a href="/admin/?tab=admin&amp;view=riwayat" <?=$adminTab==='riwayat'?'aria-current="page"':''?>>Riwayat aktivitas</a>
+<a href="/admin/?tab=pengaturan&amp;area=tim" <?=$adminTab==='akun'?'aria-current="page"':''?>>Daftar admin</a>
+<a href="/admin/?tab=pengaturan&amp;area=tim&amp;view=riwayat" <?=$adminTab==='riwayat'?'aria-current="page"':''?>>Riwayat aktivitas</a>
 </nav>
 <?php if($adminTab==='akun'): ?>
 <section class="panel">
 <h2>Tambah admin</h2>
 <p>Undangan berlaku 7 hari dan sekali pakai. Bagikan tautannya secara pribadi.</p>
-<form method="post" action="/admin/?tab=admin"><?php csrf();?>
+<form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?>
 <label>Nama<input name="name" required minlength="2" maxlength="90"></label>
 <label>Email masuk<input name="email" type="email" required maxlength="254"></label>
 <label>Role<select name="role"><?php foreach(BUN_STAFF_ROLES as $key=>$label):?><option value="<?=$key?>" <?=$key==='editor'?'selected':''?>><?=esc($label)?></option><?php endforeach;?></select></label>
@@ -31,11 +31,11 @@
 <small><?=$enabled?($activated?'Aktif':'Menunggu aktivasi'):'Nonaktif'?></small>
 <?php if($staffId!==$uid): ?>
 <details><summary>Atur akses</summary>
-<form method="post" action="/admin/?tab=admin"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>">
+<form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>">
 <label>Role<select name="role"><?php foreach(BUN_STAFF_ROLES as $key=>$label):?><option value="<?=$key?>" <?=$key===$user['role']?'selected':''?>><?=esc($label)?></option><?php endforeach;?></select></label>
 <label>Status<select name="enabled"><option value="1" <?=$enabled?'selected':''?>>Aktif</option><option value="0" <?=$enabled?'':'selected'?>>Nonaktif</option></select></label>
 <button type="submit" name="action" value="team-update">Simpan akses</button></form>
-<?php if($enabled&&!$activated):?><form method="post" action="/admin/?tab=admin"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>"><button class="secondary" name="action" value="team-invite">Buat undangan baru</button></form><?php endif;?>
+<?php if($enabled&&!$activated):?><form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>"><button class="secondary" name="action" value="team-invite">Buat undangan baru</button></form><?php endif;?>
 </details>
 <?php endif;?>
 </article>
@@ -53,9 +53,9 @@
 <section class="panel team-history">
 <h2>Riwayat aktivitas admin</h2>
 <p>Lihat siapa yang masuk, mengubah akses, profil, atau pengaturan, dan menyimpan atau menerbitkan artikel. Riwayat dimulai sejak fitur ini diaktifkan.</p>
-<form method="get" class="filters" action="/admin/"><input type="hidden" name="tab" value="admin"><input type="hidden" name="view" value="riwayat">
+<form method="get" class="filters" action="/admin/"><input type="hidden" name="tab" value="pengaturan"><input type="hidden" name="area" value="tim"><input type="hidden" name="view" value="riwayat">
 <label>Tanggal (WIB)<input type="date" name="day" value="<?=esc($auditDay==='semua'?$today:$auditDay)?>"></label><button class="secondary">Tampilkan</button></form>
-<p class="team-actions"><a href="?tab=admin&amp;view=riwayat&amp;day=<?=esc($today)?>">Hari ini</a><a href="?tab=admin&amp;view=riwayat&amp;day=semua">Semua riwayat</a><span class="team-subtitle"><?=esc($auditDay==='semua'?'Semua tanggal':$auditDay)?> · <?=esc($audit['n'])?> aktivitas</span></p>
+<p class="team-actions"><a href="?tab=pengaturan&amp;area=tim&amp;view=riwayat&amp;day=<?=esc($today)?>">Hari ini</a><a href="?tab=pengaturan&amp;area=tim&amp;view=riwayat&amp;day=semua">Semua riwayat</a><span class="team-subtitle"><?=esc($auditDay==='semua'?'Semua tanggal':$auditDay)?> · <?=esc($audit['n'])?> aktivitas</span></p>
 <?php if(!$audit['rows']):?><p class="empty">Belum ada aktivitas pada pilihan ini.</p><?php endif; ?>
 <?php foreach($audit['rows'] as $event): ?>
 <article><strong><?=esc($event['action_name'])?></strong><p class="team-subtitle"><?=esc(timeWib($event['happened_at']))?> · <?=esc((int)$event['actor_id']===0?'Superadmin pemilik':(($event['actor_name']??'Admin').' · #'.$event['actor_id']))?></p>
@@ -63,8 +63,8 @@
 <?php if($event['summary']!==''):?><p><?=esc($event['summary'])?></p><?php endif;?></article>
 <?php endforeach;?>
 <div class="actions">
-<?php if($audit['page']>1):?><a rel="prev" href="?tab=admin&amp;view=riwayat&amp;day=<?=esc($auditDay)?>&amp;p=<?=$audit['page']-1?>">Sebelumnya</a><?php endif;?>
-<?php if($audit['page']<$audit['pages']):?><a rel="next" href="?tab=admin&amp;view=riwayat&amp;day=<?=esc($auditDay)?>&amp;p=<?=$audit['page']+1?>">Berikutnya</a><?php endif;?>
+<?php if($audit['page']>1):?><a rel="prev" href="?tab=pengaturan&amp;area=tim&amp;view=riwayat&amp;day=<?=esc($auditDay)?>&amp;p=<?=$audit['page']-1?>">Sebelumnya</a><?php endif;?>
+<?php if($audit['page']<$audit['pages']):?><a rel="next" href="?tab=pengaturan&amp;area=tim&amp;view=riwayat&amp;day=<?=esc($auditDay)?>&amp;p=<?=$audit['page']+1?>">Berikutnya</a><?php endif;?>
 </div>
 </section>
 <?php endif;?>
