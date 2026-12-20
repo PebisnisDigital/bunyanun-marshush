@@ -27,15 +27,22 @@ function requireCsrf(): void {
     if (isset($_SERVER['HTTP_ORIGIN']) && $_SERVER['HTTP_ORIGIN']!=='https://'.setting('BUN_ADMIN_HOST')) {http_response_code(403);exit('Permintaan ditolak.');}
     if (!hash_equals($_SESSION['csrf'],field('csrf'))) {http_response_code(403);exit('Formulir tidak berlaku. Muat ulang halaman.');}
 }
-function throttle(): bool {
-    $key='auth:'.intdiv(time(),300);
-    query('DELETE FROM bun_auth_limits WHERE expires_at < UTC_TIMESTAMP()');
-    query('INSERT INTO bun_auth_limits (bucket,tries,expires_at) VALUES (?,1,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 6 MINUTE)) ON DUPLICATE KEY UPDATE tries=tries+1',[$key]);
-    return (int)query('SELECT tries FROM bun_auth_limits WHERE bucket=?',[$key])->fetchColumn()<=30;
+function throttle(string $bucket='setup',int $limit=30,int $window=300): bool {
+    $key='auth:'.$bucket.':'.intdiv(time(),$window);
+    query('DELETE FROM bun_auth_limits WHERE expires_at<UTC_TIMESTAMP()');
+    query('INSERT INTO bun_auth_limits (bucket,tries,expires_at) VALUES (?,1,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 16 MINUTE)) ON DUPLICATE KEY UPDATE tries=tries+1',[$key]);
+    return (int)query('SELECT tries FROM bun_auth_limits WHERE bucket=?',[$key])->fetchColumn()<=$limit;
 }
-function signedIn(): void {
+function signedIn(int $revision=0): void {
    session_regenerate_id(true);
-   $_SESSION=['admin'=>true,'started'=>time(),'seen'=>time(),'csrf'=>bin2hex(random_bytes(32))];
+   $_SESSION=['admin'=>true,'admin_rev'=>$revision,'started'=>time(),'seen'=>time(),'csrf'=>bin2hex(random_bytes(32))];
+}
+function adminPasswordError(string $value,mixed $confirm): ?string {
+    $length=chars($value);
+    if($length<6||strlen($value)>72||preg_match('/[\x00-\x1f\x7f]/',$value)||trim($value)==='')return 'Sandi minimal 6 karakter dan maksimal 72 byte.';
+    if($length<10&&(!preg_match('/\p{L}/u',$value)||!preg_match('/[\p{N}\p{P}\p{S}]/u',$value)||preg_match('/password|qwerty|1234|admin|bunyan/i',$value)))return 'Sandi 6–9 karakter harus berisi huruf dan angka atau simbol. Hindari pola umum.';
+    if(!is_string($confirm)||$value!==$confirm)return 'Ulangi sandi dengan tepat.';
+    return null;
 }
 function slugify(string $value): string {
   $plain=iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$value);
@@ -51,10 +58,17 @@ function donationDate(string $utc): string {
 function chars(string $str): int {return preg_match_all('/./us',$str)?:0;}
 $authorized=!empty($_SESSION['admin']);
 $err='';$blocked=false;
-$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics'],true)?$_GET['tab']:'donasi';
+$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun'],true)?$_GET['tab']:'donasi';
 $flash=$_SESSION['flash']??'';unset($_SESSION['flash']);
 $setupReady=false;
 try {
+ if($authorized){
+    $activeRevision=(int)query('SELECT auth_revision FROM bun_admin_profile WHERE id=1')->fetchColumn();
+    if((int)($_SESSION['admin_rev']??0)!==$activeRevision){
+       $authorized=false;$_SESSION=[];session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(32));
+       $err='Sandi admin baru saja diubah. Masuk lagi.';
+    }
+ }
  if(!$authorized||isset($_POST['action'])){
     $exists=(bool)query('SELECT id FROM bun_admin WHERE id=1')->fetchColumn();
     $setupReady=!$exists && preg_match('/^[0-9a-f]{64}$/D',setting('ADMIN_SETUP_HASH')) && time()<(int)setting('ADMIN_SETUP_UNTIL');
@@ -65,17 +79,17 @@ try {
    if ($action==='setup'&&!$authorized){
       if (!throttle()) {http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi sebentar.';}
       elseif(!$setupReady||!hash_equals(setting('ADMIN_SETUP_HASH'),hash('sha256',field('setup_code')))) $err='Tautan penyiapan tidak berlaku.';
-      elseif(strlen(pw())<14||strlen(pw())>72||pw()!==($_POST['confirm']??null)) $err='Buat sandi 14–72 karakter dan ulangi dengan tepat.';
+      elseif(($problem=adminPasswordError(pw(),$_POST['confirm']??null))!==null) $err=$problem;
       else {
          try {query('INSERT INTO bun_admin (id,password_hash) VALUES (1,?)',[password_hash(pw(),PASSWORD_DEFAULT)]);}
          catch(PDOException $e){if((int)($e->errorInfo[1]??0)===1062){http_response_code(409);exit('Admin sudah dibuat. Muat ulang halaman.');}throw $e;}
          signedIn();flash('Akses admin sudah aktif.');
       }
    } elseif($action==='login'&&!$authorized){
-      if(!throttle()){http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi sebentar.';}
+      if(!throttle('login',8,900)){http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi dalam beberapa menit.';}
       else{
-        $hash=query('SELECT password_hash FROM bun_admin WHERE id=1')->fetchColumn();
-        if(is_string($hash)&&strlen(pw())<=72&&password_verify(pw(),$hash)){signedIn();flash('Berhasil masuk.');}
+        $auth=query('SELECT a.password_hash,COALESCE(p.auth_revision,0) AS auth_revision FROM bun_admin a LEFT JOIN bun_admin_profile p ON p.id=a.id WHERE a.id=1')->fetch();
+        if($auth&&strlen(pw())<=72&&password_verify(pw(),$auth['password_hash'])){signedIn((int)$auth['auth_revision']);flash('Berhasil masuk.');}
         $err='Sandi tidak valid.';
       }
    } elseif(!$authorized) {http_response_code(403);exit('Masuk sebagai admin terlebih dahulu.');}
@@ -83,6 +97,36 @@ try {
       $_SESSION=[]; session_regenerate_id(true);session_destroy();
       setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
       header('Location: /admin/',true,303);exit;
+   } elseif($action==='account-profile'){
+      $tab='akun';$name=field('name');$email=field('email');$wa=field('whatsapp');
+      $wa=preg_replace('/[\s().-]+/u','',$wa)??'';
+      if(chars($name)<2||chars($name)>90||preg_match('/[\x00-\x1f\x7f]/',$name))$err='Isi nama admin, 2–90 karakter.';
+      elseif($email!==''&&(strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL)))$err='Periksa alamat email.';
+      elseif($wa!==''&&!preg_match('/^\+?[0-9]{8,15}$/D',$wa))$err='Masukkan nomor WhatsApp yang valid, misalnya +628123456789.';
+      else {
+         query('INSERT INTO bun_admin_profile (id,display_name,email,whatsapp) VALUES (1,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),email=VALUES(email),whatsapp=VALUES(whatsapp)',[$name,$email?:null,$wa?:null]);
+         flash('Profil admin sudah disimpan.','akun');
+      }
+   } elseif($action==='account-password'){
+      $tab='akun';$current=is_string($_POST['current_password']??null)?$_POST['current_password']:'';
+      $err=adminPasswordError(pw(),$_POST['confirm']??null)??'';
+      if($err===''&&pw()===$current)$err='Gunakan sandi baru yang berbeda dari sandi sekarang.';
+      if($err===''&&!throttle('password-change',5,900)){http_response_code(429);$err='Terlalu banyak percobaan ganti sandi. Coba nanti.';}
+      if($err===''){
+          try {
+            db()->beginTransaction();
+            $hash=query('SELECT password_hash FROM bun_admin WHERE id=1 FOR UPDATE')->fetchColumn();
+            if(!is_string($hash)||strlen($current)>72||!password_verify($current,$hash)){db()->rollBack();$err='Sandi lama tidak cocok.';}
+            else {
+              query('UPDATE bun_admin SET password_hash=? WHERE id=1',[password_hash(pw(),PASSWORD_DEFAULT)]);
+              query('INSERT INTO bun_admin_profile (id,auth_revision) VALUES (1,1) ON DUPLICATE KEY UPDATE auth_revision=auth_revision+1');
+              $revision=(int)query('SELECT auth_revision FROM bun_admin_profile WHERE id=1')->fetchColumn();
+              db()->commit();
+              signedIn($revision);
+              flash('Sandi diganti. Sesi admin lain sudah dikeluarkan.','akun');
+            }
+          } catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
+      }
    } elseif($action==='article-seo'){
       $slug=field('slug')?:bunSlug(field('title'));
       $p=['title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$slug,'seo_title'=>field('seo_title'),'cover'=>field('has_cover')==='yes','cover_alt'=>field('cover_alt'),'focus_keyword'=>field('focus_keyword'),'host'=>$host,'formatted'=>field('format_article')==='yes'];
@@ -169,6 +213,10 @@ try {
     $edit=$editId>0?query('SELECT a.*,m.category,m.seo_title,m.focus_keyword,m.cover_alt,m.formatted FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id WHERE a.id=?',[$editId])->fetch():[];
     if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$existing['slug']??field('slug'),'cover_url'=>$existing&&$useSaved&&field('cover')===''?$existing['cover_url']:field('cover'),'category'=>field('category'),'seo_title'=>field('seo_title'),'focus_keyword'=>field('focus_keyword'),'cover_alt'=>field('cover_alt'),'formatted'=>field('format_article')==='yes','on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
  }
+ if($authorized&&$tab==='akun'){
+     $profile=query('SELECT display_name,email,whatsapp FROM bun_admin_profile WHERE id=1')->fetch()?:[];
+     if($err&&field('action')==='account-profile')$profile=['display_name'=>field('name'),'email'=>field('email'),'whatsapp'=>field('whatsapp')];
+ }
  if($authorized&&$tab==='analytics'){
     $view=is_string($_GET['view']??null)&&in_array($_GET['view'],['ringkasan','seo','integrasi'],true)?$_GET['view']:'ringkasan';
     if($view==='ringkasan'){
@@ -187,7 +235,7 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=8"><script src="/admin/setup.js" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=9"><script src="/admin/setup.js" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -196,11 +244,12 @@ try {
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif;?>
 <form method="post" action="/admin/"><?php csrf(); ?><input type="hidden" name="action" value="<?=$setupReady?'setup':'login'?>">
 <?= $setupReady?'<p>Pakai tautan sekali pakai dan buat sandi pengurus.</p><label>Kode penyiapan<input id="setup-code" type="password" name="setup_code" autocomplete="off" required maxlength="80"></label>':'' ?>
-<label>Sandi <input name="password" type="password" required maxlength="72" <?= $setupReady?'minlength="14" autocomplete="new-password"':'autocomplete="current-password"' ?>></label>
-<?php if($setupReady):?><label>Ulangi sandi <input name="confirm" type="password" minlength="14" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
+<label>Sandi <input name="password" type="password" required maxlength="72" <?= $setupReady?'minlength="6" autocomplete="new-password"':'autocomplete="current-password"' ?>></label>
+<?php if($setupReady):?><label>Ulangi sandi <input name="confirm" type="password" minlength="6" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
+<?php if($setupReady):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
 <button><?=$setupReady?'Buat akses':'Masuk'?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik'][$tab])?></h1></header>
+<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -271,6 +320,33 @@ try {
 <?php if(!$list):?><p class="empty">Belum ada artikel. Tulis artikel pertama di formulir.</p><?php endif;?>
 <?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
 </section></div>
+<?php elseif($tab==='akun'):?>
+<section class="panel account-panel">
+<h2>Profil admin</h2>
+<p>Nama dan kontak ini hanya tersimpan di panel admin. Email dan WhatsApp bukan untuk masuk.</p>
+<form method="post" action="/admin/?tab=akun"><?php csrf();?>
+<label>Nama<input name="name" autocomplete="name" required minlength="2" maxlength="90" value="<?=esc($profile['display_name']??'')?>"></label>
+<label>Email <small>(opsional)</small><input name="email" type="email" autocomplete="email" maxlength="254" value="<?=esc($profile['email']??'')?>"></label>
+<label>WhatsApp <small>(opsional)</small><input name="whatsapp" type="tel" autocomplete="tel" maxlength="25" placeholder="+628123456789" value="<?=esc($profile['whatsapp']??'')?>"></label>
+<button type="submit" name="action" value="account-profile">Simpan profil</button></form>
+</section>
+<section class="panel account-panel" id="sandi">
+<h2>Ganti sandi</h2>
+<p class="account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Hindari pola umum; lebih baik gunakan 12 karakter atau lebih.</p>
+<form method="post" action="/admin/?tab=akun"><?php csrf();?>
+<?php foreach(['current_password'=>['Sandi lama','current-password',0],'password'=>['Sandi baru','new-password',6],'confirm'=>['Ulangi sandi baru','new-password',6]] as $key=>[$label,$auto,$min]):?>
+<label for="account-<?=$key?>"><?=esc($label)?></label><div class="account-password-row">
+<input id="account-<?=$key?>" name="<?=$key?>" type="password" autocomplete="<?=$auto?>" maxlength="72" <?=$min?'minlength="6"':''?> required>
+<button hidden type="button" class="secondary account-show" data-password-toggle="account-<?=$key?>" aria-controls="account-<?=$key?>" aria-pressed="false" aria-label="Tampilkan <?=esc(strtolower($label))?>">Lihat</button></div>
+<?php endforeach;?>
+<p class="muted account-help">Setelah disimpan, perangkat lain harus masuk ulang.</p>
+<button type="submit" name="action" value="account-password">Ganti sandi</button></form>
+<script src="/admin/account.js?v=1" defer></script>
+</section>
+<section class="panel account-panel">
+<h2>Sesi admin</h2>
+<form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar dari admin</button></form>
+</section>
 <?php else:?>
 <nav class="analytics-tabs" aria-label="Menu Analitik"><?php foreach(['ringkasan'=>'Ringkasan & GA4','seo'=>'Dashboard SEO','integrasi'=>'Integrasi Google'] as $k=>$caption):?><a href="/admin/?tab=analytics&amp;view=<?=$k?>" <?=$view===$k?'aria-current="page"':''?>><?=esc($caption)?></a><?php endforeach;?></nav>
 <?php if($view!=='ringkasan'): ?>
@@ -292,13 +368,7 @@ try {
   <a class="dock-item" href="/admin/?tab=artikel" <?=$tab==='artikel'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#newspaper"></use></svg><span>Artikel</span></a>
   <a class="dock-item dock-primary" href="/admin/?tab=donasi" <?=$tab==='donasi'?'aria-current="page"':''?>><span class="dock-disc"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#hand-heart"></use></svg></span><span>Donasi</span></a>
   <a class="dock-item" href="/admin/?tab=analytics" <?=$tab==='analytics'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#list-checks"></use></svg><span>Analitik</span></a>
-  <details class="dock-account">
-    <summary class="dock-item"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg><span>Akun</span></summary>
-    <div class="account-menu">
-      <strong>Akun pengurus</strong>
-      <form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar dari admin</button></form>
-    </div>
-  </details>
+  <a class="dock-item" href="/admin/?tab=akun" <?=$tab==='akun'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg><span>Akun</span></a>
 </nav>
 <?php endif; ?>
 </body></html>

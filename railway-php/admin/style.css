@@ -291,3 +291,10 @@ button.secondary:hover { background: var(--blue-soft); }
 .report-table tr > :last-child { text-align:right; font-variant-numeric:tabular-nums; }
 .report-pagination { font-size:.77rem; align-items:baseline; }
 .report-pagination span { margin-right:auto; }
+
+.account-panel .account-help { font-size:.85rem; }
+.account-panel label[for] { margin-bottom:3px; }
+.account-password-row { display:flex; gap:6px; align-items:center; margin-bottom:9px; }
+.account-password-row input:not([type="checkbox"]) { margin-top:0; }
+.account-show { flex:none; min-width:58px; font-size:.77rem; }
+.account-show[hidden] { display:none; }
