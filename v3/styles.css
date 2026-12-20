@@ -69,7 +69,7 @@ main#scroller{position:relative;z-index:1}
 .faq-row svg:last-child{margin-left:auto;width:15px}
 .vision{margin:0 16px;padding:17px;background:var(--wash);border-radius:12px;font-size:14px}
 .vision .textlink{display:inline-block;margin-top:9px}
-.view-open .top,.view-open .dock,.view-open .help{visibility:hidden}
+.view-open .top,.view-open .help{visibility:hidden}
 .page-view{position:fixed;z-index:12;inset:0;overflow:auto;background:var(--wash);overscroll-behavior:contain}
 .view-shell{margin:auto;max-width:var(--col);min-height:100%;background:var(--wash)}
 .view-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:5px;min-height:60px;padding:9px 16px;background:#fff;box-shadow:0 2px 9px #10283916}
@@ -123,3 +123,7 @@ main#scroller{position:relative;z-index:1}
 .disclaimer{border-color:var(--line);color:var(--text)}
 .disclaimer strong{color:var(--brand)}
 .fine{color:var(--muted)}
+
+/* The same public dock remains available inside search and detail views. */
+.view-open .public-dock{z-index:15}
+.view-open .view-body{padding-bottom:calc(125px + env(safe-area-inset-bottom,0px))}

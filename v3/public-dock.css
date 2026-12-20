@@ -1,0 +1,19 @@
+/* One public navigation style, based on the homepage dock. */
+@font-face{font-family:"Plus Jakarta Sans";src:url("/v3/assets/plus-jakarta.woff2") format("woff2");font-weight:200 800;font-display:swap}
+.public-dock[hidden]{display:none!important}
+.public-dock{position:fixed;z-index:5;inset:auto 0 0;width:min(100%,480px);max-width:480px;margin:0 auto;box-sizing:border-box;min-height:calc(81px + env(safe-area-inset-bottom,0px));background:#fff;box-shadow:0 -5px 18px #111a2922;border-radius:26px 26px 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:12px 0 env(safe-area-inset-bottom,0px);text-align:center;color:#424242;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.public-dock>a{box-sizing:border-box;font-size:11px;display:flex;align-items:center;justify-content:flex-start;flex-direction:column;gap:3px;line-height:1.2;min-width:0;min-height:42px;padding:4px 1px;color:#424242;text-decoration:none;width:auto;touch-action:manipulation}
+.public-dock svg{display:block;flex:none;width:23px;height:23px;color:#005636;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.public-dock .dock-main{margin-top:-64px}
+.public-dock .dock-main span{background:#005636;display:grid;place-items:center;width:60px;height:60px;margin:15px auto 4px;border-radius:18px;box-shadow:0 0 0 18px #fff,0 2px 7px #00563655}
+.public-dock .dock-main svg{color:#fff;width:34px;height:34px}
+.public-dock>a:hover,.public-dock>a[aria-current=page]{color:#005636}
+.public-dock>a[aria-current=page]{font-weight:800}
+.public-dock>a[aria-current=page]:not(.dock-main) svg{border-bottom:2px solid #909a36;padding-bottom:2px}
+.public-dock>a:focus-visible{outline:2px solid #005636;outline-offset:1px;border-radius:8px}
+.with-public-dock{padding-bottom:calc(122px + env(safe-area-inset-bottom,0px))}
+.with-public-dock .public-dock{z-index:8}
+.donation-page.with-public-dock .action{bottom:calc(140px + env(safe-area-inset-bottom,0px));padding-bottom:9px}
+.with-public-dock .tracking-pref,.with-public-dock .tracking-manage,.view-open .tracking-pref,.view-open .tracking-manage{bottom:calc(122px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:480px){.public-dock{border-radius:22px 22px 0 0}}
+@media(max-width:350px){.public-dock>a{font-size:10px}.public-dock .dock-main span{box-shadow:0 0 0 12px #fff,0 2px 7px #00563655}}

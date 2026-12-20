@@ -178,7 +178,7 @@ function motion(){
  body.style.setProperty('--scene-shift',reduced.matches?'0px':(-Math.min(y*.11,31)).toFixed(1)+'px');
  const past=p>(narrow?.29:.14);
  body.classList.toggle('past-intro',past);
- $('dock').hidden=!past;
+ $('dock').hidden=!past&&!route;
 }
 function queueMotion(){if(!raf)raf=requestAnimationFrame(motion);}
 scroller.addEventListener('scroll',queueMotion,{passive:true});
@@ -196,7 +196,7 @@ drawer.addEventListener('close',()=>$('menu').setAttribute('aria-expanded','fals
 
 const historyKey='bunyanV31';
 const viewTitle=$('view-title'),viewBody=$('view-body');
-const homeUI=[document.querySelector('.top'),scroller,$('dock'),$('help')];
+const homeUI=[document.querySelector('.top'),scroller,$('help')];
 const routeFrom=()=>/^#(cari|jelajah\/[a-z0-9-]+|detail\/[a-z0-9-]+)$/.test(location.hash)?location.hash:'';
 const locBase=()=>location.pathname+location.search;
 const tabsState=()=>history.state?.[historyKey] ? history.state : {[historyKey]:true,depth:0,homeY:0,viewY:0,q:''};
@@ -262,11 +262,12 @@ function renderDetail(key){
  const cover=group?`<div class="view-cover">${thumb(artFor(item.t,group,group.items.indexOf(item.t)))}<span>Ilustrasi</span></div>`:'';
  viewBody.innerHTML=`${cover}<article class="view-article"><p>${item.desc||''}</p>${group?'<a class="textlink" href="'+toGroup(group.key)+'">'+group.title+'</a>':''}</article>${actionsFor(item.t)}<p class="view-source">Informasi dari Pesantren Agro Bunyanun Marshush.</p>`;
 }
-function renderMissing(){viewTitle.textContent='Topik tidak ditemukan';viewBody.innerHTML='<p class="view-summary">Buka daftar Pilihan Program untuk melanjutkan.</p><a class="view-action" href="#jelajah/program">Buka Program</a>';}
+function renderMissing(){viewTitle.textContent='Topik tidak ditemukan';viewBody.innerHTML='<p class="view-summary">Buka daftar Pilihan Program untuk melanjutkan.</p><a class="view-action" href="/program/">Buka Program</a>';}
 function renderRoute(next,{focus=false}={}){
  const st=tabsState(),wasRoute=route;
  route=next;
  view.hidden=!route;
+ if(route)$('dock').hidden=false;
  homeUI.forEach(x=>x.inert=Boolean(route));
  body.classList.toggle('view-open',Boolean(route));
  if(!route){

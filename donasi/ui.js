@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const states={pending:'Menunggu verifikasi',verified:'Donasi terverifikasi',rejected:'Konfirmasi ditolak'};
 const isAdmin=new URLSearchParams(location.search).has('admin');
+if(isAdmin){document.body.classList.remove('with-public-dock');document.querySelector('.public-dock')?.setAttribute('hidden','');}
 let config, draft, adminKey='';
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 async function api(action,{id,key,data}={}){
