@@ -144,6 +144,12 @@ const posterChoice={'Hadiah Quran':0,'Mencetak 1.000 Ulama':1,'Sedekah Subuh':2,
 const artFor=(t,group,i)=>slidePic(posterChoice[t]??((group.image+i)%4));
 const cardRail=(g,kind)=>`<div class="rail" tabindex="0" aria-label="Geser ${g.title}">${g.items.map((t,i)=>`<article class="tile ${kind==='program'?'pillar-card':''}"><a class="tile-open" href="${detail(t)}">${thumb(artFor(t,g,i))}${kind==='program'?`<span class="tag">Kategori</span>`:''}<div class="tile-body"><h3>${t}</h3><span class="${kind==='program'?'tile-action':'textlink'}">${kind==='program'?'Lihat Program':'Baca selengkapnya'}</span></div></a></article>`).join('')}</div>`;
 const textRows=g=>g.items.map((t,i)=>`<a class="news-row" href="${detail(t)}">${thumb(artFor(t,g,i))}<span><strong>${t}</strong><small>${g.title}</small></span></a>`).join('');
+// Public videos embedded on the official Bunyanun Marshush homepage.
+const officialVideos=[
+ ['uOYH5rcXJZ8','Doa Bersama Peletakan Batu Pertama','Tahap 3'],
+ ['GjrqXkq9PmE','Pengukuran Lahan Pembangunan Pesantren','Tahap 1']
+];
+const videos=officialVideos.map(([id,title,stage])=>`<article class="bun-video"><div class="bun-video-player"><button type="button" data-bun-video="${id}" aria-label="Putar ${title}"><img src="/v3/assets/video-${id}.jpg" width="320" height="180" loading="lazy" decoding="async" alt=""><span class="bun-video-play" aria-hidden="true">▶</span></button></div><div class="bun-video-meta"><small>${stage}</small><h3>${title}</h3><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">Tonton di YouTube</a></div></article>`).join('');
 const faqRows=['Cara Berdonasi','Video Inspiratif','Doa-doa Orang Baik'].map(t=>`<a class="faq-row" href="${detail(t)}">${ico('info')}<span>${t}</span>${ico('arrow-right')}</a>`).join('');
 const articles=byGroup('artikel'),pg=byGroup('program'),featured=byGroup('pilihan'),zakat=byGroup('zakat'),csr=byGroup('kemitraan'),guide=byGroup('panduan');
 $('sections').innerHTML=
@@ -152,9 +158,25 @@ $('sections').innerHTML=
 <section class="section" id="berita"><div class="section-title"><h2>Program Unggulan</h2><a class="textlink" href="/program/">Lihat Semua</a></div><a class="news-row" href="/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/"><img src="/v3/migrasi/ulama.webp" loading="lazy" decoding="async" alt=""><span><strong>Seribu Rupiah untuk Lahirnya Seribu Ulama</strong><small>Pendidikan dan pembinaan santri</small></span></a><a class="news-row" href="/campaign/zakat-maal/"><img src="/v3/migrasi/quran.webp" loading="lazy" decoding="async" alt=""><span><strong>Hadiahkan Al-Qur’an, Alirkan Pahala Dakwah</strong><small>Mushaf untuk santri dan masyarakat</small></span></a></section>
 <section class="section" id="artikel">${header(zakat)}${textRows(zakat)}</section>
 <section class="section" id="kemitraan">${header(csr)}<div class="feature">${thumb(slidePic(0))}<div><h3>Dukungan CSR</h3><p>Hubungi pengurus untuk membahas dukungan bagi pendidikan Islam dan dakwah.</p><a class="feature-link" href="${detail('Dukungan CSR')}">Info Kemitraan</a></div></div></section>
-<section class="section" id="video">${header(guide,'Informasi Donatur')}<div class="faq-rows">${faqRows}</div></section>
+<section class="section" id="video"><div class="section-title"><h2>Video Inspiratif</h2><a class="textlink" href="${VIDEO}" target="_blank" rel="noopener noreferrer">Kanal YouTube</a></div><div class="bun-video-grid">${videos}</div></section>
+<section class="section" id="informasi-donatur">${header(guide,'Informasi Donatur')}<div class="faq-rows">${faqRows}</div></section>
 <section class="section" id="cerita"><div class="section-title"><h2>Doa-doa Orang Baik</h2></div><div class="vision"><p>Kenali cerita dan doa yang menyertai program donasi.</p><a class="textlink" href="${detail('Doa-doa Orang Baik')}">Lihat Informasi</a></div></section>
 <section id="syarat" class="section"><div class="section-title"><h2>Salurkan Donasi</h2></div><div class="app-box">${ico('hand-heart')}<h3>Dukung Pendidikan dan Dakwah</h3><p>Pilih program yang ingin Anda bantu dan lihat rencana penggunaan dananya.</p><a class="app-link" id="apply-now" href="/program/">Lihat Program Donasi</a></div></section>`;
+$('video').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-bun-video]');
+ if(!button)return;
+ const video=officialVideos.find(([id])=>id===button.dataset.bunVideo);
+ if(!video)return;
+ const [id,title]=video;
+ const frame=document.createElement('iframe');
+ frame.title=title;
+ frame.referrerPolicy='strict-origin-when-cross-origin';
+ frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+ frame.allowFullscreen=true;
+ frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0';
+ button.replaceWith(frame);
+ frame.focus({preventScroll:true});
+});
 $('drawer-links').innerHTML=[
  ['Beranda','#beranda'],['Program Donasi',toGroup('program')],['Artikel',toGroup('artikel')],['Kalkulator Zakat',CALCULATOR],['Donasi',DONATION_URL],['Profil Pesantren','/bm/'],['Kontak Pengurus',detail('Kontak Pengurus')]
 ].map(([t,u])=>`<a href="${u}">${t}</a>`).join('');
@@ -318,3 +340,4 @@ history.scrollRestoration='manual';
 if(!history.state?.[historyKey])history.replaceState(tabsState(),'',location.href);
 motion();
 renderRoute(routeFrom());
+if(location.hash==='#video')requestAnimationFrame(()=>jump('#video'));
