@@ -179,3 +179,9 @@ CREATE TABLE IF NOT EXISTS bun_home_media (
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  INDEX public_home_media (is_public,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bun_staff_first_login (
+ staff_id BIGINT UNSIGNED PRIMARY KEY,
+ expires_at DATETIME NOT NULL,
+ FOREIGN KEY(staff_id) REFERENCES bun_staff(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

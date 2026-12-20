@@ -15,3 +15,61 @@ for(const b of document.querySelectorAll('[data-copy-invite]'))b.addEventListene
   try{await navigator.clipboard.writeText(input.value);b.textContent='Tersalin';}
   catch{input.focus();input.select();b.textContent='Salin teks terpilih';}
 });
+
+(() => {
+ const result=document.getElementById('team-direct-result'),feedback=document.getElementById('team-direct-feedback');
+ if(!result||!feedback)return;
+ const chat=document.getElementById('team-direct-chat');
+ const close=document.getElementById('team-direct-close');
+ const buttons=[...document.querySelectorAll('[data-team-direct]')];
+ const tell=(message,error=false)=>{
+   feedback.textContent=message;feedback.className=error?'error':'notice';feedback.hidden=false;
+ };
+ function clear(){
+   chat.value='';result.hidden=true;
+   const copy=result.querySelector('[data-copy-invite]');
+   if(copy)copy.textContent='Salin chat WA';
+ }
+ close.addEventListener('click',()=>{clear();location.reload();});
+ window.addEventListener('pagehide',clear);
+ let busy=false;
+ buttons.forEach(button=>{
+   button.hidden=false;
+   const form=button.form;
+   form.addEventListener('submit',async e=>{
+     if(e.submitter!==button)return;
+     e.preventDefault();
+     if(busy)return;
+     if(!result.hidden){tell('Salin akses yang sudah tampil, lalu klik Selesai sebelum membuat akses lain.',true);result.scrollIntoView({block:'nearest'});return;}
+     const body=new FormData(form);body.set('action',button.value);
+     busy=true;buttons.forEach(b=>b.disabled=true);tell('Menyiapkan akses admin…');
+     try{
+       const response=await fetch(form.action,{method:'POST',body,credentials:'same-origin',redirect:'error',cache:'no-store'});
+       const data=await response.json();
+       if(!response.ok||!data.password)throw new Error(data.error||'Akses belum dapat dikonfirmasi.');
+       const guide={
+         Superadmin:'Program untuk kelola program donasi, Artikel untuk publikasi, Donasi untuk laporan, dan Pengaturan → Beranda untuk mengatur halaman depan.',
+         Admin:'Gunakan Artikel untuk publikasi, Donasi untuk laporan, dan Analitik untuk statistik.',
+         'Editor Artikel':'Buka Artikel untuk menulis, cek skor SEO, atau terbitkan tulisan.',
+         Marketing:'Buka Analitik untuk melihat statistik dan Dashboard SEO.',
+         Keuangan:'Buka Donasi untuk melihat laporan dan transaksi terkonfirmasi.'
+       };
+       chat.value=[
+         'Assalamu’alaikum, Bapak/Ibu. Berikut akses '+data.role+' website Bunyanun Marshush.',
+         '',
+         'Login: '+data.login,
+         'Email: '+data.email,
+         'Sandi sementara: '+data.password,
+         '',
+         'Setelah masuk, ganti sandi sementara dengan sandi pribadi. Sandi sementara berlaku 48 jam.',
+         'Panduan: '+(guide[data.role]||'Buka menu yang tersedia sesuai peran akun.'),
+         'Kalau ada kendala saat masuk, kabari saya ya.'
+       ].join('\n');
+       result.hidden=false;tell('Akun aktif untuk '+data.email+'. Salin chat sebelum menutup halaman.');
+       result.scrollIntoView({block:'nearest'});
+     }catch(err){
+       tell(err instanceof SyntaxError?'Akses belum bisa dikonfirmasi. Muat ulang dan cek daftar admin.':err.message,true);
+     }finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+   });
+ });
+})();

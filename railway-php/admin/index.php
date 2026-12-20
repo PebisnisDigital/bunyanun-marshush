@@ -63,7 +63,7 @@ function donationDate(string $utc): string {
 function chars(string $str): int {return preg_match_all('/./us',$str)?:0;}
 $authorized=!empty($_SESSION['admin']);
 $staffId=$authorized?(int)($_SESSION['staff_id']??0):0;
-$staff=null;$role='';$allowedTabs=[];
+$staff=null;$role='';$allowedTabs=[];$firstLogin=false;
 $inviteMode=($_GET['invite']??null)==='1'||($_POST['action']??null)==='staff-activate';
 $err='';$blocked=false;
 $tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan','program'],true)?$_GET['tab']:'donasi';
@@ -81,7 +81,17 @@ try {
        $err='Akses akun berubah. Silakan masuk lagi.';
     }else{
        $role=$staffId>0?$staff['role']:'superadmin';$allowedTabs=bunRoleTabs($role);
-       if(!isset($_GET['tab'])&&$staffId>0)$tab=$allowedTabs[0]??'akun';
+       $firstLogin=!empty($staff['first_login']);
+       if($firstLogin&&!empty($staff['temp_expired'])){
+           $_SESSION=[];session_regenerate_id(true);
+           flash('Sandi sementara sudah kedaluwarsa. Minta sandi baru ke Superadmin.','akun');
+       }
+       if($firstLogin){
+           if(isset($_GET['asset'])){http_response_code(403);exit;}
+           if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'&&!in_array(field('action'),['account-password','logout'],true)){http_response_code(403);exit('Ganti sandi sementara sebelum membuka menu admin.');}
+           if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'&&$tab!=='akun'){header('Location: /admin/?tab=akun',true,303);exit;}
+           $tab='akun';$teamSettings=false;$homeSettings=false;
+       }elseif(!isset($_GET['tab'])&&$staffId>0)$tab=$allowedTabs[0]??'akun';
        if(!in_array($tab,$allowedTabs,true)){http_response_code(403);exit('Role Anda tidak memiliki akses ke menu ini.');}
     }
  }
@@ -118,12 +128,13 @@ try {
       else{
         $owner=query('SELECT a.password_hash,COALESCE(p.auth_revision,0) AS auth_revision,p.email FROM bun_admin a LEFT JOIN bun_admin_profile p ON p.id=a.id WHERE a.id=1')->fetch();
         $isOwner=$mail===''||($owner&&is_string($owner['email'])&&strtolower($owner['email'])===$mail);
-        $auth=$isOwner?$owner:query('SELECT id,role,password_hash,auth_revision FROM bun_staff WHERE email=? AND enabled=1',[$mail])->fetch();
+        $auth=$isOwner?$owner:query('SELECT s.id,s.role,s.password_hash,s.auth_revision,f.staff_id IS NOT NULL AS first_login,COALESCE(f.expires_at<=UTC_TIMESTAMP(),0) AS temp_expired FROM bun_staff s LEFT JOIN bun_staff_first_login f ON f.staff_id=s.id WHERE s.email=? AND s.enabled=1',[$mail])->fetch();
         $hash=$auth['password_hash']??'$2y$10$YS.m9EoGoJo6YUKdg9MOduvXArfgZUzkso7A0Unr.AG.FH3gh34Pa';
         if(strlen(pw())<=72&&password_verify(pw(),$hash)&&is_string($auth['password_hash']??null)){
+           if(!empty($auth['temp_expired']))flash('Sandi sementara sudah kedaluwarsa. Minta sandi baru ke Superadmin.','akun');
            $id=$isOwner?0:(int)$auth['id'];bunAudit($id,'Masuk panel admin');
            signedIn((int)$auth['auth_revision'],$id);
-           flash('Berhasil masuk.',$isOwner?'donasi':bunRoleTabs($auth['role'])[0]);
+           flash('Berhasil masuk.',$isOwner?'donasi':(!empty($auth['first_login'])?'akun':bunRoleTabs($auth['role'])[0]));
         }
         $err='Email atau sandi tidak valid.';
       }
@@ -172,6 +183,7 @@ try {
    } elseif($action==='account-password'){
       $tab='akun';$current=is_string($_POST['current_password']??null)?$_POST['current_password']:'';
       $err=adminPasswordError(pw(),$_POST['confirm']??null)??'';
+      if($firstLogin&&$err===''&&chars(pw())<12)$err='Sandi pribadi minimal 12 karakter.';
       if($err===''&&pw()===$current)$err='Gunakan sandi baru yang berbeda dari sandi sekarang.';
       if($err===''&&!throttle('password-change-'.$staffId,5,900)){http_response_code(429);$err='Terlalu banyak percobaan ganti sandi. Coba nanti.';}
       if($err===''){
@@ -182,6 +194,7 @@ try {
             else {
               if($staffId>0){
                  query('UPDATE bun_staff SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?',[password_hash(pw(),PASSWORD_DEFAULT),$staffId]);
+                 if($firstLogin)query('DELETE FROM bun_staff_first_login WHERE staff_id=?',[$staffId]);
                  $revision=(int)query('SELECT auth_revision FROM bun_staff WHERE id=?',[$staffId])->fetchColumn();
               }else{
                  query('UPDATE bun_admin SET password_hash=? WHERE id=1',[password_hash(pw(),PASSWORD_DEFAULT)]);
@@ -310,7 +323,7 @@ try {
     $programEdit=is_string($pickId)&&preg_match('/^[1-9][0-9]{0,9}$/D',$pickId)?query('SELECT * FROM bun_programs WHERE id=?',[(int)$pickId])->fetch():(($_GET['new']??null)==='1'?[]:null);
  }
  if($authorized&&$tab==='pengaturan'&&$teamSettings){
-     $adminRows=query('SELECT id,display_name,email,role,enabled,password_hash IS NOT NULL AS activated FROM bun_staff ORDER BY id DESC LIMIT 200')->fetchAll();
+     $adminRows=query('SELECT s.id,s.display_name,s.email,s.role,s.enabled,s.password_hash IS NOT NULL AS activated,f.staff_id IS NOT NULL AS first_login,COALESCE(f.expires_at<=UTC_TIMESTAMP(),0) AS temp_expired FROM bun_staff s LEFT JOIN bun_staff_first_login f ON f.staff_id=s.id ORDER BY s.id DESC LIMIT 200')->fetchAll();
      $ownerProfile=query('SELECT display_name,email FROM bun_admin_profile WHERE id=1')->fetch()?:[];
      $adminTab=($_GET['view']??null)==='riwayat'?'riwayat':'akun';
      $today=(new DateTimeImmutable('now',new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
@@ -357,13 +370,13 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=17"><script src="/admin/setup.js?v=2" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=17"><script src="/admin/setup.js?v=3" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
 <?php elseif(!$authorized):?>
 <section class="panel auth"><p class="eyebrow">Panel pengurus</p><h1><?= $inviteMode?'Aktifkan akun admin':($setupReady?'Buat akses admin':'Masuk admin') ?></h1>
-<?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif;?>
+<?php if($err||$flash):?><p class="error" role="alert"><?=esc($err?:$flash)?></p><?php endif;?>
 <form method="post" action="/admin/<?=$inviteMode?'?invite=1':''?>"><?php csrf(); ?><input type="hidden" name="action" value="<?=$inviteMode?'staff-activate':($setupReady?'setup':'login')?>">
 <?php if($inviteMode):?><p>Buat sandi Anda. Setelah aktif, masuk memakai email yang didaftarkan Superadmin.</p><label>Kode undangan<input id="invite-code" name="invite_code" type="password" maxlength="64" autocomplete="off" required></label><?php elseif(!$setupReady):?><label>Email admin <small>(akun tim; akun pemilik boleh dikosongkan)</small><input name="login_email" type="email" autocomplete="username" maxlength="254" value="<?=esc(field('login_email'))?>"></label><?php endif;?>
 <?= $setupReady&&!$inviteMode?'<p>Pakai tautan sekali pakai dan buat sandi pengurus.</p><label>Kode penyiapan<input id="setup-code" type="password" name="setup_code" autocomplete="off" required maxlength="80"></label>':'' ?>
@@ -489,6 +502,17 @@ try {
 </nav>
 <?php require $homeSettings?'/opt/bunyanun/home-settings-view.php':($teamSettings?'/opt/bunyanun/admin-team-view.php':'/opt/bunyanun/payment-settings-view.php'); ?>
 <?php elseif($tab==='akun'):?>
+<?php if($firstLogin):?>
+<section class="panel account-panel" id="sandi">
+<h2>Buat sandi pribadi</h2><p>Ganti sandi sementara sebelum membuka menu admin. Gunakan minimal 12 karakter.</p>
+<form method="post" action="/admin/?tab=akun#sandi"><?php csrf();?>
+<label>Sandi sementara<input name="current_password" type="password" autocomplete="current-password" maxlength="72" required></label>
+<label>Sandi pribadi<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<label>Ulangi sandi pribadi<input name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<button type="submit" name="action" value="account-password">Simpan sandi pribadi</button></form>
+<form method="post" action="/admin/?tab=akun"><?php csrf();?><button type="submit" class="secondary" name="action" value="logout">Keluar dari admin</button></form>
+</section>
+<?php else:?>
 <section class="panel account-panel">
 <h2>Profil admin</h2>
 <p>Role: <strong><?=esc(BUN_STAFF_ROLES[$role])?></strong>. <?=$staffId>0?'Email digunakan untuk masuk. WhatsApp hanya untuk kontak.':'Untuk akun pemilik, email tetap opsional saat masuk.'?></p>
@@ -516,6 +540,7 @@ try {
 <h2>Sesi admin</h2>
 <form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar dari admin</button></form>
 </section>
+<?php endif;?>
 <?php else:?>
 <nav class="analytics-tabs" aria-label="Menu Analitik"><?php foreach((['ringkasan'=>'Ringkasan & GA4','seo'=>'Dashboard SEO']+($role==='superadmin'?['integrasi'=>'Integrasi Google']:[])) as $k=>$caption):?><a href="/admin/?tab=analytics&amp;view=<?=$k?>" <?=$view===$k?'aria-current="page"':''?>><?=esc($caption)?></a><?php endforeach;?></nav>
 <?php if($view!=='ringkasan'): ?>
@@ -531,7 +556,7 @@ try {
 <button>Simpan pengaturan</button></form><?php else:?><p>Pengaturan GA4 hanya dapat diubah oleh Superadmin.</p><?php endif;?></section>
 <?php endif;endif;endif; ?>
 </main>
-<?php if($authorized&&!$blocked): ?>
+<?php if($authorized&&!$blocked&&!$firstLogin): ?>
 <?php $dockTabs=array_values(array_diff($allowedTabs,['akun'])); ?>
 <nav class="admin-dock" aria-label="Menu admin" data-items="<?=count($dockTabs)?>">
 <?php $navItems=['program'=>['Program','panels-top-left'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'pengaturan'=>['Pengaturan','settings']]; ?>
