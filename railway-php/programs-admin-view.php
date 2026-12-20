@@ -7,13 +7,30 @@ $editing=is_array($programEdit);
  <p>Atur program yang tampil di website. Draf dan arsip hanya terlihat di admin.</p>
  <nav class="analytics-tabs" aria-label="Filter program"><?php foreach(['all'=>'Semua']+BUN_PROGRAM_STATUS as $k=>$caption):?><a href="/admin/?tab=program&amp;filter=<?=esc($k)?>" <?=$programFilter===$k?'aria-current="page"':''?>><?=esc($caption)?></a><?php endforeach;?></nav>
  <?php if(!$programRows):?><p class="empty">Belum ada program pada kategori ini.</p><?php endif;?>
- <?php foreach($programRows as $item):?>
- <article class="team-entry program-admin-row"><h3><?=esc($item['title'])?></h3>
- <span class="team-role"><?=esc(BUN_PROGRAM_STATUS[$item['state']])?></span>
- <?php if($item['state']==='published'&&!(int)$item['listed']):?><span class="team-subtitle">Tidak tampil dalam daftar publik</span><?php endif;?>
- <div class="team-actions"><a href="/admin/?tab=program&amp;edit=<?=(int)$item['id']?>#program-edit">Edit</a>
- <?php if($item['state']==='published'):?><a href="/campaign/<?=esc($item['slug'])?>/">Buka halaman program ↗</a><?php endif;?></div></article>
+ <?php if($programRows):?>
+ <div class="program-admin-grid">
+ <?php foreach($programRows as $item):
+    $cover=bunProgramCover($item);
+    if(!empty($item['has_image']))$cover='/admin/?tab=program&asset=cover&id='.(int)$item['id'].'&v='.(int)$item['revision'];
+ ?>
+ <article class="program-admin-card">
+  <div class="program-admin-cover">
+   <?php if($cover):?><img src="<?=esc($cover)?>" alt="" loading="lazy" decoding="async">
+   <?php else:?><span>Belum ada foto</span><?php endif;?>
+  </div>
+  <div class="program-admin-body">
+   <span class="program-admin-status" data-state="<?=esc($item['state'])?>"><?=esc(BUN_PROGRAM_STATUS[$item['state']])?></span>
+   <h3><?=esc($item['title'])?></h3>
+   <?php if($item['state']==='published'&&!(int)$item['listed']):?><small class="program-admin-visibility">Tidak tampil dalam daftar publik</small><?php endif;?>
+   <div class="program-admin-actions">
+    <a class="program-admin-edit" href="/admin/?tab=program&amp;edit=<?=(int)$item['id']?>#program-edit">Edit</a>
+    <?php if($item['state']==='published'):?><a href="/campaign/<?=esc($item['slug'])?>/">Lihat <span aria-hidden="true">↗</span></a><?php endif;?>
+   </div>
+  </div>
+ </article>
  <?php endforeach;?>
+ </div>
+ <?php endif;?>
  <?php if($programPages>1):?><nav class="actions report-pagination" aria-label="Halaman katalog">
  <span>Halaman <?=(int)$programPage?> dari <?=(int)$programPages?></span>
  <?php if($programPage>1):?><a href="?tab=program&amp;filter=<?=esc($programFilter)?>&amp;p=<?=($programPage-1)?>">Sebelumnya</a><?php endif;?>
