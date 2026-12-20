@@ -127,7 +127,8 @@ button.secondary:hover { background: var(--blue-soft); }
 /* The public homepage's single white content column and raised center action. */
 :root {
   --admin-width: 730px;
-  --dock-height: 68px;
+  --dock-width: 480px;
+  --dock-height: 81px;
   --dock-green: #063c2d;
   --dock-green-active: #07553e;
   --section-rule: #eef1f4;
@@ -159,14 +160,14 @@ button.secondary:hover { background: var(--blue-soft); }
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: min(100%, var(--admin-width));
+  width: min(100%, var(--dock-width));
   margin-inline: auto;
   min-height: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
-  padding: 5px 4px env(safe-area-inset-bottom, 0px);
+  padding: 12px 0 env(safe-area-inset-bottom, 0px);
   background: #fff;
   border: 1px solid #e9edf1;
   border-bottom: 0;
-  border-radius: 23px 23px 0 0;
+  border-radius: 26px 26px 0 0;
   box-shadow: 0 -4px 20px #0b284016;
   text-align: center;
 }
@@ -182,26 +183,27 @@ button.secondary:hover { background: var(--blue-soft); }
   color: #43515e;
   text-decoration: none;
   border-radius: 11px;
-  font-size: clamp(.65rem, 2.8vw, .78rem);
+  font-size: 11px;
   line-height: 1.2;
   font-weight: 750;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .dock-item svg {
+  width: 23px; height: 23px;
   flex: none; fill: none; stroke: var(--blue); stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round;
 }
 .dock-item:hover, .dock-account[open] > .dock-item, .dock-item[aria-current="page"]:not(.dock-primary) {
   background: var(--blue-soft); color: var(--blue-deep);
 }
-.dock-primary { margin-top: -33px; color: var(--dock-green); }
+.dock-primary { margin-top: -40px; color: var(--dock-green); }
 .dock-disc {
-  width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%;
+  width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%;
   background: var(--dock-green); border: 3px solid #fff;
   box-shadow: 0 2px 7px #063c2d30;
 }
-.dock-disc svg { width: 28px; height: 28px; stroke: white; }
+.dock-disc svg { width: 34px; height: 34px; stroke: white; }
 .dock-primary:hover { background: transparent; }
 .dock-primary:is(:hover, [aria-current="page"]) .dock-disc { background: var(--dock-green-active); }
 .dock-primary[aria-current="page"] .dock-disc { box-shadow: 0 0 0 2px #21a078, 0 2px 7px #063c2d30; }
@@ -217,4 +219,8 @@ button.secondary:hover { background: var(--blue-soft); }
 .account-menu button { width: 100%; margin-top: 9px; }
 @media (max-width: 680px) {
   .admin-shell { min-height: calc(100vh - 56px); padding-top: 19px; }
+}
+
+@media (max-width: 480px) {
+  .admin-dock { border-radius: 22px 22px 0 0; }
 }
