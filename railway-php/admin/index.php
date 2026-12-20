@@ -367,13 +367,13 @@ try {
 <?php if($setupReady||$inviteMode):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
 <button><?=$inviteMode?'Aktifkan akun':($setupReady?'Buat akses':'Masuk')?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','program'=>'Program','pengaturan'=>'Pengaturan'][$tab])?></h1></header>
+<header class="page-heading"><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','program'=>'Program','pengaturan'=>'Pengaturan'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
 <section class="stats report-stats" aria-label="Ringkasan laporan donasi">
   <div><small>Total donasi masuk</small><strong><?=esc(money($totals['received']))?></strong><small><?=esc(number_format($matched,0,',','.'))?> transaksi terkonfirmasi</small></div>
-  <div><small>Donasi yang digunakan</small><strong class="<?=isset($usage['used'])?'':'report-unrecorded'?>"><?=isset($usage['used'])?esc(money($usage['used'])):'Belum tercatat'?></strong><?php if(!isset($usage['used'])):?><small>Belum ada data penggunaan dana.</small><?php endif;?></div>
+  <div><small>Donasi yang digunakan</small><strong class="<?=isset($usage['used'])?'':'report-unrecorded'?>"><?=isset($usage['used'])?esc(money($usage['used'])):'Belum tercatat'?></strong></div>
 </section>
 <section class="panel"><h2 id="donation-table-title">Daftar transaksi donasi</h2>
 <p>Hanya donasi yang sudah terkonfirmasi masuk. Hari dan tanggal dalam WIB.</p>
@@ -411,7 +411,7 @@ try {
    <span class="program-admin-status" data-state="<?=$r['published_at']?'published':'draft'?>"><?=$r['published_at']?'Terbit':'Draf'?></span>
    <h3><?=esc($r['title'])?></h3>
    <?php if(!empty($r['category'])):?><small class="program-admin-visibility"><?=esc($r['category'])?></small><?php endif;?>
-   <?php if($r['published_at']):?><small class="program-admin-visibility"><?=$r['on_home']?'Ditandai untuk beranda':'Tidak ditandai untuk beranda'?></small><?php endif;?>
+   <?php if($r['published_at']&&$r['on_home']):?><small class="program-admin-visibility" title="Ditandai untuk beranda">Beranda</small><?php endif;?>
    <span class="program-admin-status">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span>
    <div class="program-admin-actions">
     <a class="program-admin-edit" href="/admin/?tab=artikel&amp;edit=<?=(int)$r['id']?>#artikel-edit">Edit</a>

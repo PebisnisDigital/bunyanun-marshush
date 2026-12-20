@@ -145,18 +145,17 @@ setInterval(()=>{
 },4800);
 
 $('categories').innerHTML=choices.map(([t,i,c],n)=>`<a href="${categoryLinks[n]}"><span class="category-icon" style="--icon:${c}">${ico(i)}</span>${t}</a>`).join('');
-const header=(group,label=group.title)=>`<div class="section-title"><h2>${label}</h2><a class="textlink" href="${toGroup(group.key)}">Lihat Semua</a></div>`;
-const wide=group=>`<a class="wide-btn" href="${toGroup(group.key)}">Lihat ${group.title}</a>`;
+const header=(group,label=group.title,actionLabel='Lihat Semua')=>`<div class="section-title"><h2>${label}</h2><a class="textlink" href="${toGroup(group.key)}">${actionLabel}</a></div>`;
 const posterChoice={'Hadiah Quran':0,'Mencetak 1.000 Ulama':1,'Sedekah Subuh':2,'Bangun Pesantren':3};
 const artFor=(t,group,i)=>slidePic(posterChoice[t]??((group.image+i)%4));
-const cardRail=(g,kind)=>`<div class="rail" tabindex="0" aria-label="Geser ${g.title}">${g.items.map((t,i)=>`<article class="tile ${kind==='program'?'pillar-card':''}"><a class="tile-open" href="${detail(t)}">${thumb(artFor(t,g,i))}${kind==='program'?`<span class="tag">Kategori</span>`:''}<div class="tile-body"><h3>${t}</h3><span class="${kind==='program'?'tile-action':'textlink'}">${kind==='program'?'Lihat Program':'Baca selengkapnya'}</span></div></a></article>`).join('')}</div>`;
+const cardRail=(g,kind)=>`<div class="rail" tabindex="0" aria-label="Geser ${g.title}">${g.items.map((t,i)=>`<article class="tile ${kind==='program'?'pillar-card':''}"><a class="tile-open" href="${detail(t)}">${thumb(artFor(t,g,i))}<div class="tile-body"><h3>${t}</h3><span class="${kind==='program'?'tile-action':'textlink'}">${kind==='program'?'Lihat Program':'Baca selengkapnya'}</span></div></a></article>`).join('')}</div>`;
 const textRows=g=>g.items.map((t,i)=>`<a class="news-row" href="${detail(t)}">${thumb(artFor(t,g,i))}<span><strong>${t}</strong><small>${g.title}</small></span></a>`).join('');
 // Public videos embedded on the official Bunyanun Marshush homepage.
 const officialVideos=[
- ['uOYH5rcXJZ8','Doa Bersama Peletakan Batu Pertama','Tahap 3'],
- ['GjrqXkq9PmE','Pengukuran Lahan Pembangunan Pesantren','Tahap 1']
+ ['uOYH5rcXJZ8','Doa Bersama Peletakan Batu Pertama'],
+ ['GjrqXkq9PmE','Pengukuran Lahan Pembangunan Pesantren']
 ];
-const videos=officialVideos.map(([id,title,stage])=>`<article class="bun-video"><div class="bun-video-player"><button type="button" data-bun-video="${id}" aria-label="Putar ${title}"><img src="/v3/assets/video-${id}.jpg" width="320" height="180" loading="lazy" decoding="async" alt=""><span class="bun-video-play" aria-hidden="true">▶</span></button></div><div class="bun-video-meta"><small>${stage}</small><h3>${title}</h3><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">Tonton di YouTube</a></div></article>`).join('');
+const videos=officialVideos.map(([id,title])=>`<article class="bun-video"><div class="bun-video-player"><button type="button" data-bun-video="${id}" aria-label="Putar ${title}"><img src="/v3/assets/video-${id}.jpg" width="320" height="180" loading="lazy" decoding="async" alt=""><span class="bun-video-play" aria-hidden="true">▶</span></button></div><div class="bun-video-meta"><h3>${title}</h3><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">Tonton di YouTube</a></div></article>`).join('');
 const featuredMarkup=Array.isArray(homeData?.programs)
  ? homeData.programs.filter(row=>/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)).map(row=>{
     const src=typeof row.image==='string'&&row.image.startsWith('/')&&!row.image.startsWith('//')?homeEscape(row.image):slidePic(1);
@@ -167,7 +166,7 @@ const faqRows=['Cara Berdonasi','Video Inspiratif','Doa-doa Orang Baik'].map(t=>
 const articles=byGroup('artikel'),pg=byGroup('program'),featured=byGroup('pilihan'),zakat=byGroup('zakat'),csr=byGroup('kemitraan'),guide=byGroup('panduan');
 $('sections').innerHTML=
 `<section class="section" id="kisah">${header(articles,'Bacaan Inspiratif')}${cardRail(articles,'story')}</section>
-<section class="section" id="program">${header(pg,'Kategori Donasi')}${cardRail(pg,'program')}${wide(pg)}</section>
+<section class="section" id="program">${header(pg,'Kategori Donasi','Lihat Semua Program')}${cardRail(pg,'program')}</section>
 <section class="section" id="berita"><div class="section-title"><h2>Program Unggulan</h2><a class="textlink" href="/program/">Lihat Semua</a></div>${featuredMarkup??'<a class="news-row" href="/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/"><img src="/v3/migrasi/ulama.webp" loading="lazy" decoding="async" alt=""><span><strong>Seribu Rupiah untuk Lahirnya Seribu Ulama</strong><small>Pendidikan dan pembinaan santri</small></span></a><a class="news-row" href="/campaign/zakat-maal/"><img src="/v3/migrasi/quran.webp" loading="lazy" decoding="async" alt=""><span><strong>Hadiahkan Al-Qur’an, Alirkan Pahala Dakwah</strong><small>Mushaf untuk santri dan masyarakat</small></span></a>'}</section>
 <section class="section" id="artikel">${header(zakat)}${textRows(zakat)}</section>
 <section class="section" id="kemitraan">${header(csr)}<div class="feature">${thumb(slidePic(0))}<div><h3>Dukungan CSR</h3><p>Hubungi pengurus untuk membahas dukungan bagi pendidikan Islam dan dakwah.</p><a class="feature-link" href="${detail('Dukungan CSR')}">Info Kemitraan</a></div></div></section>
