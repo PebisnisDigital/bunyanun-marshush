@@ -76,7 +76,8 @@ function bunStaffAdminAction(string $action,int $actor,int $actorRev): never {
             if(strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL))throw new DomainException('Masukkan email admin yang valid.');
             if(!isset(BUN_STAFF_ROLES[$role]))throw new DomainException('Pilih role admin yang tersedia.');
             $ownerMail=strtolower((string)query('SELECT email FROM bun_admin_profile WHERE id=1')->fetchColumn());
-            if($email===$ownerMail||query('SELECT id FROM bun_staff WHERE email=?',[$email])->fetchColumn())throw new DomainException('Email ini sudah dipakai.');
+            if($email===$ownerMail)throw new DomainException('Email ini dipakai oleh pemilik.');
+            if(query('SELECT id FROM bun_staff WHERE email=?',[$email])->fetchColumn())throw new DomainException($direct?'Email ini sudah terdaftar. Jika masih menunggu aktivasi, buka Atur akses pada akun tersebut, lalu klik Aktifkan langsung.':'Email ini sudah dipakai.');
             query('INSERT INTO bun_staff (display_name,email,role) VALUES (?,?,?)',[$name,$email,$role]);
             $id=(int)db()->lastInsertId();
             if($direct){

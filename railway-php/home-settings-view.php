@@ -102,4 +102,4 @@ function bunHomeSlideField(string $key,int $pos,array $s,array $programs): void 
  <h2>Pratinjau HP</h2><p class="team-subtitle">Perubahan ini belum tayang. Gulir di dalam bingkai untuk memeriksa beranda.</p>
  <iframe title="Pratinjau beranda di HP" name="bun-home-preview" id="bun-home-preview" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe>
 </section>
-<script defer src="/admin/home-editor.js?v=2"></script>
+<script defer src="/admin/home-editor.js?v=3"></script>

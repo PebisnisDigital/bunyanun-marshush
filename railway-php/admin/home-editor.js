@@ -69,7 +69,9 @@
    url.disabled=true;reset.disabled=true;notice.textContent='Mengunggah foto…';
    try{
      const data=new FormData();data.set('csrf',form.elements.csrf.value);data.set('action','home-upload');data.set('photo',file);
-     const res=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin',redirect:'error'});
+     const endpoint=new URL(form.getAttribute('action')||location.pathname,location.href);
+     if(endpoint.origin!==location.origin)throw new Error('Alamat unggah tidak valid.');
+     const res=await fetch(endpoint.href,{method:'POST',body:data,credentials:'same-origin',redirect:'error'});
      const result=await res.json();
      if(!res.ok||!/^\/home-media\/[1-9]\d{0,9}$/.test(result.path||''))throw new Error(result.error||'Unggahan gagal. Muat ulang jika sesi habis.');
      box.querySelector('[data-photo-asset]').value=result.path;url.value='';syncPhoto(box);

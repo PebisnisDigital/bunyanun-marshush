@@ -44,7 +44,14 @@ for(const b of document.querySelectorAll('[data-copy-invite]'))b.addEventListene
      const body=new FormData(form);body.set('action',button.value);
      busy=true;buttons.forEach(b=>b.disabled=true);tell('Menyiapkan akses admin…');
      try{
-       const response=await fetch(form.action,{method:'POST',body,credentials:'same-origin',redirect:'error',cache:'no-store'});
+       // A submit control named "action" shadows the form.action property.
+       const endpoint=new URL(form.getAttribute('action')||location.pathname,location.href);
+       if(endpoint.origin!==location.origin)throw new Error('Alamat aktivasi tidak valid.');
+       const response=await fetch(endpoint.href,{method:'POST',body,credentials:'same-origin',redirect:'error',cache:'no-store'});
+       if(!(response.headers.get('content-type')||'').includes('application/json')){
+         if(response.status===401||response.status===403)throw new Error('Sesi atau izin tidak berlaku. Muat ulang halaman dan masuk kembali jika diminta.');
+         throw new Error('Akses belum bisa dikonfirmasi. Muat ulang dan cek daftar admin sebelum mencoba lagi.');
+       }
        const data=await response.json();
        if(!response.ok||!data.password)throw new Error(data.error||'Akses belum dapat dikonfirmasi.');
        const guide={
