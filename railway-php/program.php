@@ -50,7 +50,23 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
 ?>
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive">
 <title><?=esc($title)?> | Bunyanun Marshush</title>
-<link rel="icon" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/v3/migrasi/program.css?v=<?=$listing?'2':'3'?>"><?php if($listing):?><link rel="stylesheet" href="/v3/public-dock.css?v=1"><link rel="stylesheet" href="/v3/migrasi/program-catalog.css?v=1"><script defer src="/v3/migrasi/program-catalog.js?v=1"></script><?php endif;?></head>
+<link rel="icon" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/v3/migrasi/program.css?v=<?=$listing?'2':'4'?>"><?php if($listing):?><link rel="stylesheet" href="/v3/public-dock.css?v=1"><link rel="stylesheet" href="/v3/migrasi/program-catalog.css?v=1"><script defer src="/v3/migrasi/program-catalog.js?v=1"></script><?php endif;?><?php if(!$listing&&$program&&!$unavailable):
+ $host=(string)($_SERVER['HTTP_HOST']??'');
+ if(!preg_match('/\A[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z/i',$host))$host='bunyanun-marshush.up.railway.app';
+ $origin='https://'.$host;
+ $shareUrl=$origin.'/campaign/'.rawurlencode($program['slug']).'/';
+ $shareTitle=$program['title'];
+ $shareSummary=trim((string)($program['summary']??''))?:'Lihat detail program Bunyanun Marshush.';
+ $shareCover=bunProgramCover($program);
+ if($shareCover&&str_starts_with($shareCover,'/')&&!str_starts_with($shareCover,'//'))$shareCover=$origin.$shareCover;
+?>
+<link rel="canonical" href="<?=esc($shareUrl)?>">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Bunyanun Marshush">
+<meta property="og:url" content="<?=esc($shareUrl)?>"><meta property="og:title" content="<?=esc($shareTitle)?>"><meta property="og:description" content="<?=esc($shareSummary)?>">
+<?php if($shareCover&&str_starts_with($shareCover,'https://')):?><meta property="og:image" content="<?=esc($shareCover)?>"><?php endif;?>
+<script defer src="/v3/migrasi/program-share.js?v=1"></script>
+<?php endif;?>
+</head>
 <body class="<?=$listing?'with-public-dock catalog-page':($program&&!$unavailable?'program-detail-page':'')?>"><div class="program-shell">
 <header class="program-top">
  <a href="<?=$listing?'/#beranda':'/program/'?>" class="program-back" aria-label="<?=$listing?'Kembali ke beranda':'Kembali ke daftar Program'?>"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#arrow-right"></use></svg></a>
@@ -125,8 +141,24 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
  <a href="/bm/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg>Profil</a>
 </nav>
 <?php elseif($program&&!$unavailable):?>
-<footer class="program-action" aria-label="Donasi program">
-  <?php if($days===null||$days>=0):?><a class="program-donate" href="/donasi/?program=<?=esc($program['slug'])?>">Donasi untuk Program Ini</a><?php else:?><p class="program-action-closed">Periode donasi untuk program ini sudah berakhir.</p><?php endif;?>
+<footer class="program-action" aria-label="Aksi program">
+  <button class="program-share-trigger" type="button" aria-haspopup="dialog" aria-controls="program-share" hidden>
+   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>Bagikan
+  </button>
+  <?php if($days===null||$days>=0):?><a class="program-donate" href="/donasi/?program=<?=esc($program['slug'])?>">Donasi Sekarang</a><?php else:?><p class="program-action-closed">Periode donasi sudah berakhir.</p><?php endif;?>
 </footer>
+<dialog class="program-share-dialog" id="program-share" aria-labelledby="program-share-title">
+  <div class="program-share-heading"><h2 id="program-share-title">Bagikan program</h2><form method="dialog"><button type="submit" aria-label="Tutup menu bagikan" autofocus>×</button></form></div>
+  <p class="program-share-title"><?=esc($shareTitle)?></p>
+  <div class="program-share-options">
+   <a href="https://wa.me/?text=<?=esc(rawurlencode($shareTitle."\n".$shareUrl))?>" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+   <button type="button" data-program-copy="instagram">Instagram</button>
+   <a href="https://www.facebook.com/sharer/sharer.php?u=<?=esc(rawurlencode($shareUrl))?>" target="_blank" rel="noopener noreferrer">Facebook</a>
+   <a href="https://www.threads.com/intent/post?text=<?=esc(rawurlencode($shareTitle))?>&amp;url=<?=esc(rawurlencode($shareUrl))?>" target="_blank" rel="noopener noreferrer">Threads</a>
+  </div>
+  <label class="program-share-label" for="program-share-link">Tautan program</label>
+  <div class="program-share-copy"><input id="program-share-link" type="url" value="<?=esc($shareUrl)?>" readonly><button type="button" data-program-copy="link">Salin</button></div>
+  <p class="program-share-status" role="status"></p>
+</dialog>
 <?php endif;?>
 </body></html>
