@@ -50,6 +50,7 @@
     $('seo-desc-count').textContent=Array.from(field('excerpt').value).length+' karakter · panduan 70–165.';
     timer=setTimeout(()=>analyze(v),immediate?0:450);
   }
+  f.addEventListener('invalid',event=>{ for(let d=event.target.closest('details');d;d=d.parentElement?.closest('details'))d.open=true; },true);
   f.addEventListener('input',()=>schedule());
   f.addEventListener('change',()=>schedule());
   preview.addEventListener('toggle',()=>{if(preview.open)schedule(true);});

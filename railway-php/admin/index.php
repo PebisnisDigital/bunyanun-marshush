@@ -309,7 +309,7 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=11"><script src="/admin/setup.js?v=2" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=12"><script src="/admin/setup.js?v=2" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -355,21 +355,28 @@ try {
 <p>Tulis, cek skor SEO, lalu simpan sebagai draf atau terbitkan ke situs.</p>
 <form id="article-form" method="post" action="/admin/?tab=artikel" enctype="multipart/form-data" data-origin="<?=esc('https://'.$host)?>"><?php csrf();?><input type="hidden" name="action" value="article-save"><input type="hidden" name="id" value="<?=esc($edit['id']??0)?>">
 <label>Judul artikel<input name="title" required minlength="3" maxlength="140" value="<?=esc($edit['title']??'')?>"></label>
+<details class="compact-fold"><summary>Detail SEO &amp; kategori</summary><div class="fold-body">
 <label>Kategori <small>(opsional)</small><input name="category" maxlength="100" value="<?=esc($edit['category']??'')?>" placeholder="Contoh: Kabar Pesantren"></label>
 <label>Judul SEO <small>(opsional)</small><input name="seo_title" maxlength="140" value="<?=esc($edit['seo_title']??'')?>" placeholder="Kosongkan untuk memakai judul artikel"></label>
 <label>Ringkasan / deskripsi pencarian<textarea name="excerpt" rows="3" maxlength="280"><?=esc($edit['excerpt']??'')?></textarea><small id="seo-desc-count">Panduan: 70–165 karakter.</small></label>
 <label>Kata kunci fokus<input name="focus_keyword" maxlength="120" value="<?=esc($edit['focus_keyword']??'')?>" placeholder="Contoh: sedekah subuh"></label>
 <label>Alamat artikel (slug)<input name="slug" maxlength="115" value="<?=esc($edit['slug']??'')?>" <?=!empty($edit['id'])?'readonly':''?> placeholder="Otomatis dari judul jika kosong"><small><?=!empty($edit['id'])?'URL artikel lama dipertahankan.':'Gunakan huruf kecil, angka, dan tanda hubung.'?></small></label>
+</div></details>
 <label class="check"><input type="checkbox" name="format_article" value="yes" <?=empty($edit['id'])||!empty($edit['formatted'])?'checked':''?>> Gunakan format subjudul, tautan, gambar, dan daftar</label>
-<div class="article-tools" aria-label="Format isi artikel">
-<?php foreach(['h2'=>'H2','h3'=>'H3','h4'=>'H4','bold'=>'Tebal','italic'=>'Miring','underline'=>'Garis bawah','list'=>'• Daftar','ordered'=>'1. Daftar','quote'=>'Kutipan','link'=>'Tautan','image'=>'Gambar URL','table'=>'Tabel'] as $k=>$v):?><button class="secondary" type="button" data-editor-command="<?=$k?>"><?=esc($v)?></button><?php endforeach;?>
+<div class="article-tools" aria-label="Format utama artikel">
+<?php foreach(['h2'=>'H2','bold'=>'Tebal','list'=>'Daftar','link'=>'Tautan'] as $k=>$v):?><button class="secondary" type="button" data-editor-command="<?=$k?>"><?=esc($v)?></button><?php endforeach;?>
 </div>
-<label>Isi artikel<textarea name="body" rows="12" minlength="5" maxlength="30000" required><?=esc($edit['body']??'')?></textarea><small>Judul artikel menjadi H1. Gunakan H2 untuk subjudul utama. Pisahkan paragraf dengan baris kosong.</small></label>
+<details class="compact-fold format-more"><summary>Format lain</summary><div class="article-tools" aria-label="Format tambahan artikel">
+<?php foreach(['h3'=>'H3','h4'=>'H4','italic'=>'Miring','underline'=>'Garis bawah','ordered'=>'Daftar nomor','quote'=>'Kutipan','image'=>'Gambar URL','table'=>'Tabel'] as $k=>$v):?><button class="secondary" type="button" data-editor-command="<?=$k?>"><?=esc($v)?></button><?php endforeach;?>
+</div></details>
+<label>Isi artikel<textarea name="body" rows="9" minlength="5" maxlength="30000" required><?=esc($edit['body']??'')?></textarea><small>Judul artikel menjadi H1. Gunakan H2 untuk subjudul utama. Pisahkan paragraf dengan baris kosong.</small></label>
+<details class="compact-fold"><summary>Foto sampul &amp; alt text</summary><div class="fold-body">
 <?php $coverVal=(string)($edit['cover_url']??'');$localCover=(bool)preg_match('~^/artikel-media/\d+$~D',$coverVal); ?>
 <?php if($localCover):?><label class="check"><input type="checkbox" name="keep_cover" value="yes" checked> Pertahankan sampul yang sudah diunggah</label><?php endif;?>
 <label>Unggah foto sampul <small>(JPG, PNG, WebP, AVIF · maks. 3 MB)</small><input name="cover_file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.avif"></label>
 <label>Atau tautan foto sampul <small>(HTTPS)</small><input name="cover" type="url" maxlength="1000" value="<?=esc($localCover?'':$coverVal)?>"></label>
 <label>Deskripsi foto sampul (alt text)<input name="cover_alt" maxlength="200" value="<?=esc($edit['cover_alt']??'')?>" placeholder="Jelaskan apa yang tampak di foto"></label>
+</div></details>
 <label class="check"><input type="checkbox" name="on_home" value="yes" <?= !isset($edit['on_home'])||(bool)$edit['on_home']?'checked':'' ?>> Tampilkan di beranda setelah terbit</label>
 <section class="seo-box" aria-labelledby="seo-heading">
   <div class="seo-head"><h3 id="seo-heading">Skor SEO Artikel</h3><output id="seo-score">— / 100</output></div>
@@ -390,7 +397,7 @@ try {
 </details>
 <details class="seo-box" id="article-preview"><summary>Pratinjau isi artikel</summary><div id="article-rendered" class="article-prose"></div></details>
 <div class="actions"><button type="submit" name="publication" value="publish">Terbitkan</button><button class="secondary" name="publication" value="draft"><?=!empty($edit['published_at'])?'Tarik ke draf':'Simpan draf'?></button><?php if(!empty($edit['id'])):?><a href="?tab=artikel">Artikel baru</a><?php endif;?></div></form>
-<script src="/admin/article-editor.js?v=1" defer></script>
+<script src="/admin/article-editor.js?v=2" defer></script>
 </section><section class="panel"><h2>Daftar artikel</h2>
 <?php if(!$list):?><p class="empty">Belum ada artikel. Tulis artikel pertama di formulir.</p><?php endif;?>
 <?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>

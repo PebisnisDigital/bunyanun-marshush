@@ -315,3 +315,59 @@ button.secondary:hover { background: var(--blue-soft); }
 .payment-qris{margin:10px 0 14px;text-align:center}
 .payment-qris img{display:block;width:min(240px,100%);height:auto;margin:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
 .payment-qris figcaption{font-size:.8rem;color:var(--muted);margin-top:5px}
+
+/* Compact content at the existing 480px site width. */
+:root {font-size:14px;line-height:1.48}
+h1{font-size:clamp(1.5rem,4vw,1.8rem)}
+h2{font-size:clamp(1.12rem,3vw,1.28rem)}
+p{margin:.3em 0 .6em}
+.top-inner{min-height:56px;padding:7px 16px}
+.brand{width:min(192px,100%)}
+main{padding:17px 16px 64px}
+.admin-shell{min-height:calc(100vh - 56px);padding-bottom:calc(var(--dock-height) + 42px + env(safe-area-inset-bottom,0px))}
+.admin-shell .page-heading{margin-bottom:12px}
+.admin-shell .panel{border-top-width:3px;padding:13px 0 12px;margin:0 0 7px}
+.admin-shell :is(p,h1,h2,h3,summary,small,figcaption){overflow-wrap:anywhere}
+.admin-shell :is(form,section,details,figure,fieldset){min-width:0}
+.stats{gap:8px;margin-bottom:11px}
+.stats>div{padding:9px 11px}
+.stats strong{font-size:clamp(1.05rem,2.7vw,1.3rem)}
+.record{padding:10px 0}
+label{margin:8px 0}
+input:not([type="checkbox"]):not([type="hidden"]),textarea,select{padding:7px 9px;border-radius:8px;margin-top:3px}
+button{max-width:100%;padding:7px 11px}
+.admin-shell .notice,.admin-shell .error,.admin-shell .empty{padding:8px 10px;margin-bottom:9px}
+.analytics-tabs{gap:5px;margin:0 0 10px}
+.analytics-tabs a{flex:1 1 0;min-width:0;min-height:40px;padding:5px 7px;display:grid;place-items:center;text-align:center;line-height:1.25;font-size:.84rem}
+.field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:0 8px}
+.field-pair>label{min-width:0}
+.compact-fold{margin:8px 0;border:1px solid var(--line);border-radius:9px;background:#f8fbff}
+.compact-fold>summary{min-height:40px;padding:9px 10px;line-height:1.5}
+.compact-fold[open]>summary{border-bottom:1px solid var(--line)}
+.compact-fold>:not(summary){margin-inline:10px}
+.fold-body{padding-bottom:3px}
+.format-more{margin:6px 0 9px}
+.team-entry{margin:7px 0;padding:9px 10px}
+.team-entry>summary{padding:2px 0}
+.seo-box{margin:9px 0;padding:10px}
+.article-tools{margin:6px 0;gap:4px}
+.article-tools button{font-size:.83rem;min-height:37px;padding:5px 8px}
+.seo-tool-actions{align-items:end;gap:6px}
+.seo-tool-actions>*,.actions>*{min-width:0}
+.report-table{min-width:612px}
+.report-table :is(th,td){padding:8px 9px}
+.report-table-wrap{overscroll-behavior-inline:contain}
+.payment-qris img{width:min(156px,100%)}
+.admin-shell [id]{scroll-margin-bottom:calc(var(--dock-height) + 30px)}
+@media(min-width:681px){
+ input:not([type="checkbox"]):not([type="hidden"]),textarea,select{font-size:14px}
+}
+@media(max-width:680px){
+ main{padding:14px 12px 42px}
+ .admin-shell{padding-top:13px}
+}
+@media(max-width:350px){
+ .dock-item{font-size:10px}
+ .analytics-tabs a{font-size:.78rem}
+ .field-pair{grid-template-columns:minmax(0,1fr)}
+}

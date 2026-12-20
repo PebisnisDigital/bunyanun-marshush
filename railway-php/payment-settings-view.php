@@ -10,10 +10,12 @@
 <p>Isi hanya rekening yang disetujui pengurus. Kosongkan baris yang tidak dipakai.</p>
 <form method="post" action="/admin/?tab=pengaturan"><?php csrf();?>
 <?php for($n=0;$n<5;$n++): $b=$banks[$n]??[]; ?>
-<details class="team-entry" <?php if($n===0||$b):?>open<?php endif;?>>
+<details class="team-entry" <?php if($n===0):?>open<?php endif;?>>
 <summary>Rekening <?=$n+1?><?=!empty($b['bank'])?' · '.esc($b['bank']):''?></summary>
+<div class="field-pair">
 <label>Nama bank <input name="banks[<?=$n?>][bank]" maxlength="45" value="<?=esc($b['bank']??'')?>"></label>
 <label>Nomor rekening <input name="banks[<?=$n?>][account]" inputmode="numeric" maxlength="40" value="<?=esc($b['account']??'')?>"></label>
+</div>
 <label>Nama pemilik rekening <input name="banks[<?=$n?>][holder]" maxlength="120" value="<?=esc($b['holder']??'')?>"></label>
 </details>
 <?php endfor;?>
@@ -26,7 +28,7 @@
 <section class="panel">
 <h2>QRIS statis</h2>
 <p>Unggah gambar QRIS resmi. Jangan mengubah, menutup, atau memotong bagian kode.</p>
-<?php if(in_array($payment['qris_mime']??null,BUN_QRIS_TYPES,true)): ?><figure class="payment-qris"><img src="/admin/?tab=pengaturan&amp;asset=qris&amp;v=<?=esc($payment['qris_revision'])?>" alt="Pratinjau QRIS tersimpan"><figcaption>Pratinjau QRIS di admin</figcaption></figure><?php endif;?>
+<?php if(in_array($payment['qris_mime']??null,BUN_QRIS_TYPES,true)): ?><figure class="payment-qris"><img src="/admin/?tab=pengaturan&amp;asset=qris&amp;v=<?=esc($payment['qris_revision'])?>" alt="Pratinjau QRIS tersimpan"><figcaption><a href="/admin/?tab=pengaturan&amp;asset=qris&amp;v=<?=esc($payment['qris_revision'])?>" target="_blank" rel="noopener noreferrer">Lihat gambar QRIS penuh</a></figcaption></figure><?php endif;?>
 <form method="post" action="/admin/?tab=pengaturan" enctype="multipart/form-data"><?php csrf();?>
 <label>Gambar QRIS <small>(PNG, JPG, WebP · maks. 2 MB)</small><input name="qris_file" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <label class="check"><input type="checkbox" name="qris_enabled" value="yes" <?=!empty($payment['qris_enabled'])?'checked':''?>> Tampilkan QRIS saat pembayaran dibuka</label>

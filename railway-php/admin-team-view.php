@@ -5,7 +5,7 @@
 <?php if($adminTab==='akun'): ?>
 <section class="panel">
 <h2>Tambah admin</h2>
-<p>Isi nama, email, dan role. Sistem membuat tautan undangan sekali pakai yang berlaku 7 hari. Kirim sendiri secara pribadi; tidak ada email atau WhatsApp otomatis.</p>
+<p>Undangan berlaku 7 hari dan sekali pakai. Bagikan tautannya secara pribadi.</p>
 <form method="post" action="/admin/?tab=admin"><?php csrf();?>
 <label>Nama<input name="name" required minlength="2" maxlength="90"></label>
 <label>Email masuk<input name="email" type="email" required maxlength="254"></label>
@@ -41,14 +41,14 @@
 </article>
 <?php endforeach;?>
 </section>
-<section class="panel"><h2>Hak akses role</h2>
+<section class="panel"><details class="compact-fold"><summary>Hak akses tiap role</summary>
 <ul>
 <li><strong>Superadmin:</strong> semua menu, kelola admin dan role, riwayat aktivitas, serta pengaturan Google.</li>
 <li><strong>Admin:</strong> laporan Donasi, kelola Artikel, dan baca Analitik.</li>
 <li><strong>Editor Artikel:</strong> buat, edit, dan terbitkan artikel.</li>
 <li><strong>Marketing:</strong> baca Analitik dan Dashboard SEO tanpa mengubah pengaturan.</li>
 <li><strong>Keuangan:</strong> baca laporan Donasi.</li>
-</ul><p>Setiap admin bisa mengelola akun sendiri.</p></section>
+</ul><p>Setiap admin bisa mengelola akun sendiri.</p></details></section>
 <?php else: ?>
 <section class="panel team-history">
 <h2>Riwayat aktivitas admin</h2>
