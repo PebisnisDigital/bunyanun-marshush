@@ -1,12 +1,15 @@
 'use strict';
 (async()=>{
- const cc=await fetch('/api/content.php',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null);
- if(!cc)return;
+ let home=null;
+ try{home=JSON.parse(document.getElementById('bun-home-data')?.textContent||'null');}catch{}
+ const cc=home?.preview?null:await fetch('/api/content.php',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ if(!cc&&!home)return;
  const el=(tag,value,classes)=>{const e=document.createElement(tag);if(value)e.textContent=value;if(classes)e.className=classes;return e;};
  const articles=document.querySelector('#kisah .rail');
- if(articles && Array.isArray(cc.articles) && cc.articles.length){
+ const items=home?.articles??cc?.articles;
+ if(articles&&Array.isArray(items)&&items.length){
    const f=document.createDocumentFragment();
-   for(const row of cc.articles){
+   for(const row of items){
       if(!/^[a-z0-9-]{1,140}$/.test(row.slug))continue;
       const tile=el('article','','tile');const link=el('a','','tile-open');link.href='/artikel/'+row.slug;
       const picture=el('img');picture.src='/v3/assets/banner-2.webp';picture.alt='';picture.loading='lazy';picture.referrerPolicy='no-referrer';
@@ -16,7 +19,8 @@
    }
    if(f.childNodes.length){articles.replaceChildren(f);const all=document.querySelector('#kisah .section-title a');if(all)all.href='/artikel/';}
  }
- if(!cc.analytics || navigator.globalPrivacyControl===true || navigator.doNotTrack==='1')return;
+ if(articles&&home?.articleManual&&Array.isArray(items)&&!items.length)document.getElementById('kisah').hidden=true;
+ if(!cc?.analytics || navigator.globalPrivacyControl===true || navigator.doNotTrack==='1')return;
  const key='bunyanun_analytics_choice';const page=document.body.dataset.webPage==='artikel'?'artikel':'beranda';
  let saved=null;try{saved=localStorage.getItem(key);}catch{}
  const box=el('aside','','tracking-pref');box.setAttribute('aria-label','Pilihan analitik');box.setAttribute('role','region');

@@ -8,6 +8,8 @@ require '/opt/bunyanun/google-seo-actions.php';
 require '/opt/bunyanun/admin-team.php';
 require '/opt/bunyanun/programs.php';
 require '/opt/bunyanun/programs-admin.php';
+require '/opt/bunyanun/home-settings.php';
+require '/opt/bunyanun/home-settings-admin.php';
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: same-origin');
 header('X-Frame-Options: DENY');
@@ -66,6 +68,7 @@ $inviteMode=($_GET['invite']??null)==='1'||($_POST['action']??null)==='staff-act
 $err='';$blocked=false;
 $tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan','program'],true)?$_GET['tab']:'donasi';
 $teamSettings=$tab==='admin'||($tab==='pengaturan'&&($_GET['area']??null)==='tim');
+$homeSettings=$tab==='pengaturan'&&($_GET['area']??null)==='beranda';
 if($tab==='admin')$tab='pengaturan';
 $flash=$_SESSION['flash']??'';unset($_SESSION['flash']);
 $setupReady=false;
@@ -121,6 +124,7 @@ try {
         $err='Email atau sandi tidak valid.';
       }
    } elseif(!$authorized) {http_response_code(403);exit('Masuk sebagai admin terlebih dahulu.');}
+   elseif(in_array($action,['home-preview','home-draft','home-publish'],true)){bunHomeAction($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif($action==='program-save'){bunProgramSave($staffId,(int)($_SESSION['admin_rev']??0));}
    elseif(str_starts_with($action,'payment-')){bunSavePayment($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif(str_starts_with($action,'team-')){bunStaffAdminAction($action,$staffId,(int)($_SESSION['admin_rev']??0));}
@@ -298,7 +302,14 @@ try {
      $audit=bunStaffHistory($auditDay,(int)($_GET['p']??1));
      $inviteLink=$_SESSION['team_invite']??null;unset($_SESSION['team_invite']);
  }
- if($authorized&&$tab==='pengaturan'&&!$teamSettings){
+ if($authorized&&$homeSettings){
+    $homeRecord=bunHomeSettings();
+    $homeEdit=$_SESSION['home_form']??bunHomeDecode($homeRecord['draft']??$homeRecord['published']??null);
+    unset($_SESSION['home_form']);
+    $homePrograms=bunHomeEligiblePrograms();
+    $homeArticles=bunHomeEligibleArticles();
+ }
+ if($authorized&&$tab==='pengaturan'&&!$teamSettings&&!$homeSettings){
      $payment=bunPaymentSettings();$banks=bunBanksForSettings($payment);
      $publicPayment=bunPublicPaymentConfig();
      if(($_GET['asset']??null)==='qris'){
@@ -329,7 +340,7 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=14"><script src="/admin/setup.js?v=2" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=15"><script src="/admin/setup.js?v=2" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -426,10 +437,11 @@ try {
 <?php require '/opt/bunyanun/programs-admin-view.php'; ?>
 <?php elseif($tab==='pengaturan'):?>
 <nav class="analytics-tabs" aria-label="Menu Pengaturan">
- <a href="/admin/?tab=pengaturan" <?=!$teamSettings?'aria-current="page"':''?>>Pembayaran</a>
+ <a href="/admin/?tab=pengaturan" <?=!$teamSettings&&!$homeSettings?'aria-current="page"':''?>>Pembayaran</a>
  <a href="/admin/?tab=pengaturan&amp;area=tim" <?=$teamSettings?'aria-current="page"':''?>>Tim Admin</a>
+  <a href="/admin/?tab=pengaturan&amp;area=beranda" <?=$homeSettings?'aria-current="page"':''?>>Beranda</a>
 </nav>
-<?php require $teamSettings?'/opt/bunyanun/admin-team-view.php':'/opt/bunyanun/payment-settings-view.php'; ?>
+<?php require $homeSettings?'/opt/bunyanun/home-settings-view.php':($teamSettings?'/opt/bunyanun/admin-team-view.php':'/opt/bunyanun/payment-settings-view.php'); ?>
 <?php elseif($tab==='akun'):?>
 <section class="panel account-panel">
 <h2>Profil admin</h2>

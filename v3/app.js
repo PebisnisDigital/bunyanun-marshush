@@ -1,9 +1,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const homeData = (()=>{try { return JSON.parse($('bun-home-data')?.textContent||'null'); } catch { return null; }})();
+const homeEscape = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if(homeData?.opening&&$('home-opening')) $('home-opening').textContent=homeData.opening;
 const DONATION_URL='/donasi/';
 const CALCULATOR='/kalkulator-zakat/';
 const VIDEO='https://www.youtube.com/@bunyanuntv5534';
-const ico = name => `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
+const ico = name => `<svg aria-hidden="true"><use href="/assets/icons.svg#${name}"></use></svg>`;
 const choices = [
  ['Hadiah Quran','book-open-check','#0572b2','Bantu sediakan mushaf Al-Qur’an untuk santri dan masyarakat yang membutuhkan.'],
  ['Mencetak 1.000 Ulama','graduation-cap','#ef8e2b','Dukung pendidikan dan pembinaan santri yang menekuni ilmu agama.'],
@@ -36,7 +39,7 @@ Object.assign(descriptions,{
 const campaignTitles=new Set([...choices.slice(0,6).map(c=>c[0]),'Zakat Maal','Wakaf Sarana Ibadah','Wakaf Pembangunan Asrama Yatim']);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const track=$('banner-track'),scroller=$('scroller'),drawer=$('drawer'),view=$('page-view');
-const slidePic=i=>`assets/banner-${i+1}.webp`;
+const slidePic=i=>`/assets/banner-${i+1}.webp`;
 const wa='https://wa.me/628211500319';
 const clean=q=>q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const slug=q=>clean(q).replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -58,8 +61,12 @@ const categoryLinks=['/campaign/zakat-maal/','/campaign/seribu-rupiah-untuk-lahi
 const thumb=(src,alt='')=>`<img src="${src}" loading="lazy" decoding="async" alt="${alt}">`;
 function getSlide(i,clone=false){
  const [k,t,d,art]=banners[i];
- const href=[detail('Hadiah Quran'),detail('Mencetak 1.000 Ulama'),detail('Sedekah Subuh'),detail('Bangun Pesantren')][i];
- return `<a class="banner banner-${art}" data-real="${i}" ${clone?'aria-hidden="true" tabindex="-1"':'aria-label="'+t+'"'} href="${href}" draggable="false">${thumb(slidePic(art))}<span class="banner-copy"><small>${k}</small><strong>${t}</strong><em>${d}</em></span></a>`;
+ const edited=homeData?.slides?.[i];
+ const dest=edited?.program;
+ const href=dest?(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dest)?'/campaign/'+dest+'/':'/program/'):[detail('Hadiah Quran'),detail('Mencetak 1.000 Ulama'),detail('Sedekah Subuh'),detail('Bangun Pesantren')][i];
+ const title=homeEscape(edited?.title??t), label=homeEscape(edited?.label??k), caption=homeEscape(edited?.caption??d);
+ const pic=edited?.image&&/^https:\/\//i.test(edited.image)?homeEscape(edited.image):slidePic(art);
+ return `<a class="banner banner-${art}" data-real="${i}" ${clone?'aria-hidden="true" tabindex="-1"':'aria-label="'+title+'"'} href="${href}" draggable="false"><img src="${pic}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt=""><span class="banner-copy"><small>${label}</small><strong>${title}</strong><em>${caption}</em></span></a>`;
 }
 const count=banners.length;
 track.innerHTML=getSlide(count-1,true)+banners.map((_,i)=>getSlide(i)).join('')+getSlide(0,true);
@@ -150,18 +157,26 @@ const officialVideos=[
  ['GjrqXkq9PmE','Pengukuran Lahan Pembangunan Pesantren','Tahap 1']
 ];
 const videos=officialVideos.map(([id,title,stage])=>`<article class="bun-video"><div class="bun-video-player"><button type="button" data-bun-video="${id}" aria-label="Putar ${title}"><img src="/v3/assets/video-${id}.jpg" width="320" height="180" loading="lazy" decoding="async" alt=""><span class="bun-video-play" aria-hidden="true">▶</span></button></div><div class="bun-video-meta"><small>${stage}</small><h3>${title}</h3><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">Tonton di YouTube</a></div></article>`).join('');
+const featuredMarkup=Array.isArray(homeData?.programs)
+ ? homeData.programs.filter(row=>/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)).map(row=>{
+    const src=typeof row.image==='string'&&row.image.startsWith('/')&&!row.image.startsWith('//')?homeEscape(row.image):slidePic(1);
+    return '<a class="news-row" href="/campaign/'+row.slug+'/"><img src="'+src+'" loading="lazy" decoding="async" alt=""><span><strong>'+homeEscape(row.title)+'</strong><small>'+homeEscape(row.summary)+'</small></span></a>';
+ }).join('')
+ : null;
 const faqRows=['Cara Berdonasi','Video Inspiratif','Doa-doa Orang Baik'].map(t=>`<a class="faq-row" href="${detail(t)}">${ico('info')}<span>${t}</span>${ico('arrow-right')}</a>`).join('');
 const articles=byGroup('artikel'),pg=byGroup('program'),featured=byGroup('pilihan'),zakat=byGroup('zakat'),csr=byGroup('kemitraan'),guide=byGroup('panduan');
 $('sections').innerHTML=
 `<section class="section" id="kisah">${header(articles,'Bacaan Inspiratif')}${cardRail(articles,'story')}</section>
 <section class="section" id="program">${header(pg,'Kategori Donasi')}${cardRail(pg,'program')}${wide(pg)}</section>
-<section class="section" id="berita"><div class="section-title"><h2>Program Unggulan</h2><a class="textlink" href="/program/">Lihat Semua</a></div><a class="news-row" href="/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/"><img src="/v3/migrasi/ulama.webp" loading="lazy" decoding="async" alt=""><span><strong>Seribu Rupiah untuk Lahirnya Seribu Ulama</strong><small>Pendidikan dan pembinaan santri</small></span></a><a class="news-row" href="/campaign/zakat-maal/"><img src="/v3/migrasi/quran.webp" loading="lazy" decoding="async" alt=""><span><strong>Hadiahkan Al-Qur’an, Alirkan Pahala Dakwah</strong><small>Mushaf untuk santri dan masyarakat</small></span></a></section>
+<section class="section" id="berita"><div class="section-title"><h2>Program Unggulan</h2><a class="textlink" href="/program/">Lihat Semua</a></div>${featuredMarkup??'<a class="news-row" href="/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/"><img src="/v3/migrasi/ulama.webp" loading="lazy" decoding="async" alt=""><span><strong>Seribu Rupiah untuk Lahirnya Seribu Ulama</strong><small>Pendidikan dan pembinaan santri</small></span></a><a class="news-row" href="/campaign/zakat-maal/"><img src="/v3/migrasi/quran.webp" loading="lazy" decoding="async" alt=""><span><strong>Hadiahkan Al-Qur’an, Alirkan Pahala Dakwah</strong><small>Mushaf untuk santri dan masyarakat</small></span></a>'}</section>
 <section class="section" id="artikel">${header(zakat)}${textRows(zakat)}</section>
 <section class="section" id="kemitraan">${header(csr)}<div class="feature">${thumb(slidePic(0))}<div><h3>Dukungan CSR</h3><p>Hubungi pengurus untuk membahas dukungan bagi pendidikan Islam dan dakwah.</p><a class="feature-link" href="${detail('Dukungan CSR')}">Info Kemitraan</a></div></div></section>
 <section class="section" id="video"><div class="section-title"><h2>Video Inspiratif</h2><a class="textlink" href="${VIDEO}" target="_blank" rel="noopener noreferrer">Kanal YouTube</a></div><div class="bun-video-grid">${videos}</div></section>
 <section class="section" id="informasi-donatur">${header(guide,'Informasi Donatur')}<div class="faq-rows">${faqRows}</div></section>
 <section class="section" id="cerita"><div class="section-title"><h2>Doa-doa Orang Baik</h2></div><div class="vision"><p>Kenali cerita dan doa yang menyertai program donasi.</p><a class="textlink" href="${detail('Doa-doa Orang Baik')}">Lihat Informasi</a></div></section>
 <section id="syarat" class="section"><div class="section-title"><h2>Salurkan Donasi</h2></div><div class="app-box">${ico('hand-heart')}<h3>Dukung Pendidikan dan Dakwah</h3><p>Pilih program yang ingin Anda bantu dan lihat rencana penggunaan dananya.</p><a class="app-link" id="apply-now" href="/program/">Lihat Program Donasi</a></div></section>`;
+for(const id of homeData?.hidden??[])if($(id))$(id).hidden=true;
+if(featuredMarkup==='')$('berita').hidden=true;
 $('video').addEventListener('click',event=>{
  const button=event.target.closest('button[data-bun-video]');
  if(!button)return;
@@ -341,3 +356,5 @@ if(!history.state?.[historyKey])history.replaceState(tabsState(),'',location.hre
 motion();
 renderRoute(routeFrom());
 if(location.hash==='#video')requestAnimationFrame(()=>jump('#video'));
+
+if(homeData?.preview){paused=true;requestAnimationFrame(()=>{jump('#beranda',true);});}

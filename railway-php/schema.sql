@@ -161,3 +161,12 @@ CREATE TABLE IF NOT EXISTS bun_donation_program_links (
  FOREIGN KEY (program_id) REFERENCES bun_programs(id)
 ) ENGINE=InnoDB
 ;
+
+CREATE TABLE IF NOT EXISTS bun_home_settings (
+ id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+ revision INT UNSIGNED NOT NULL DEFAULT 0,
+ draft JSON NULL,
+ published JSON NULL,
+ updated_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO bun_home_settings (id) VALUES (1) ON DUPLICATE KEY UPDATE id=id;

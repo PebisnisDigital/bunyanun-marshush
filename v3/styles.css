@@ -141,3 +141,5 @@ main#scroller{position:relative;z-index:1}
 .bun-video-meta h3{font-size:14px;line-height:1.35;margin:3px 0 7px;overflow-wrap:anywhere}
 .bun-video-meta a{color:var(--brand);font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 @media(max-width:420px){.bun-video-grid{grid-template-columns:minmax(0,1fr);gap:12px}}
+
+#home-opening{color:inherit}.stage section[hidden],.stage nav[hidden]{display:none!important}
