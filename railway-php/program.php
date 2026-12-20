@@ -50,8 +50,8 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
 ?>
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive">
 <title><?=esc($title)?> | Bunyanun Marshush</title>
-<link rel="icon" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/v3/migrasi/program.css?v=2"><link rel="stylesheet" href="/v3/public-dock.css?v=1"><?php if($listing):?><link rel="stylesheet" href="/v3/migrasi/program-catalog.css?v=1"><script defer src="/v3/migrasi/program-catalog.js?v=1"></script><?php endif;?></head>
-<body class="with-public-dock<?=$listing?' catalog-page':''?>"><div class="program-shell">
+<link rel="icon" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/v3/migrasi/program.css?v=<?=$listing?'2':'3'?>"><?php if($listing):?><link rel="stylesheet" href="/v3/public-dock.css?v=1"><link rel="stylesheet" href="/v3/migrasi/program-catalog.css?v=1"><script defer src="/v3/migrasi/program-catalog.js?v=1"></script><?php endif;?></head>
+<body class="<?=$listing?'with-public-dock catalog-page':($program&&!$unavailable?'program-detail-page':'')?>"><div class="program-shell">
 <header class="program-top">
  <a href="<?=$listing?'/#beranda':'/program/'?>" class="program-back" aria-label="<?=$listing?'Kembali ke beranda':'Kembali ke daftar Program'?>"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#arrow-right"></use></svg></a>
  <h1><?=$listing?'Program':'Detail Program'?></h1>
@@ -105,7 +105,6 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
   <?php if($program['legacy_collected']!==null&&!isset($amounts[$program['id']])):?><p class="program-note">Angka historis dari situs sebelumnya, bukan saldo baru.</p><?php endif;?></div>
   <?php if($program['summary']):?><p><strong><?=esc($program['summary'])?></strong></p><?php endif;?>
   <div class="program-copy"><?php foreach(preg_split('/\n{2,}/',str_replace("\r","",$program['body']))?:[] as $p): if(trim($p)==='')continue;?><p><?=nl2br(esc($p),false)?></p><?php endforeach;?></div>
-  <?php if($days===null||$days>=0):?><a class="program-donate" href="/donasi/?program=<?=esc($program['slug'])?>">Donasi untuk Program Ini</a><?php else:?><p class="program-note">Periode donasi untuk program ini sudah berakhir.</p><?php endif;?>
  </article>
 <?php else:?><p>Program tidak ditemukan atau tidak lagi ditayangkan.</p><a href="/program/">Lihat daftar program</a><?php endif;?>
 </main></div>
@@ -117,7 +116,7 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
   <fieldset id="catalog-status"><legend>Status Program</legend><?php foreach($statusLabels as $k=>$label):?><label><input type="radio" name="status" value="<?=esc($k)?>" <?=$k===$catalogStatus?'checked':''?>> <?=esc($label)?></label><?php endforeach;?></fieldset>
   <div class="catalog-dialog-actions"><a href="/program/">Reset</a><button type="submit">Terapkan</button></div>
  </form>
-</dialog><?php endif;?>
+</dialog>
 <nav class="public-dock" aria-label="Navigasi bawah">
  <a href="/program/" aria-current="page"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#panels-top-left"></use></svg>Program</a>
  <a href="/kalkulator-zakat/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#list-checks"></use></svg>Kalkulator</a>
@@ -125,4 +124,9 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
  <a href="/artikel/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#newspaper"></use></svg>Artikel</a>
  <a href="/bm/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg>Profil</a>
 </nav>
+<?php elseif($program&&!$unavailable):?>
+<footer class="program-action" aria-label="Donasi program">
+  <?php if($days===null||$days>=0):?><a class="program-donate" href="/donasi/?program=<?=esc($program['slug'])?>">Donasi untuk Program Ini</a><?php else:?><p class="program-action-closed">Periode donasi untuk program ini sudah berakhir.</p><?php endif;?>
+</footer>
+<?php endif;?>
 </body></html>
