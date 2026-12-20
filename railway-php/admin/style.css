@@ -435,3 +435,16 @@ button{max-width:100%;padding:7px 11px}
 .tutorial-shot a{display:block;border:4px solid #000;border-radius:10px;background:var(--brand-wash);overflow:hidden}
 .tutorial-shot img{display:block;width:100%;height:auto}
 .tutorial-shot figcaption{margin-top:4px;color:var(--muted);font-size:.75rem}
+
+.tutorial-grid{list-style:none;padding:0;margin:0 0 12px}
+.tutorial-card-link{display:flex;flex:1;flex-direction:column;text-decoration:none;color:var(--brand-dark)}
+.tutorial-card-link:focus-visible{outline-offset:-3px}
+.tutorial-grid .tutorial-cover{aspect-ratio:4/3;background:var(--brand-wash)}
+.tutorial-grid .tutorial-cover img{object-position:50% 0}
+.tutorial-grid .tutorial-cover[data-topic="artikel"] img,.tutorial-grid .tutorial-cover[data-topic="program"] img{object-position:50% 30%}
+.tutorial-card-body{gap:5px;padding:9px 10px}
+.admin-shell .tutorial-card h2{margin:0;color:var(--brand-dark);font-size:clamp(.85rem,2.85vw,1rem);line-height:1.28;overflow-wrap:anywhere}
+.tutorial-card-action{margin-top:auto;padding-top:3px;color:var(--brand);font-size:.74rem;font-weight:750}
+.tutorial-card-link:hover .tutorial-card-body{background:var(--brand-wash)}
+.tutorial-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;min-height:34px;color:var(--brand-dark);font-weight:750}
+.admin-shell .tutorial-detail{padding-top:10px}
