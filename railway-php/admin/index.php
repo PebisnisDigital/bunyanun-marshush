@@ -271,8 +271,20 @@ try {
     $offset=($page-1)*$perPage;
     $rows=query("SELECT d.payer,d.email,d.whatsapp,d.created_at,d.amount,p.title AS program_title FROM bun_donations d LEFT JOIN bun_donation_program_links l ON l.donation_id=d.id LEFT JOIN bun_programs p ON p.id=l.program_id WHERE d.status='verified' ORDER BY d.created_at DESC,d.id DESC LIMIT $perPage OFFSET $offset")->fetchAll();
  }
+ if($tab==='artikel'&&($_GET['asset']??null)==='cover'){
+    if(!$authorized){http_response_code(404);exit;}
+    $id=$_GET['id']??null;
+    if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)){http_response_code(404);exit;}
+    $asset=query("SELECT m.mime,m.image FROM bun_article_media m JOIN bun_articles a ON a.id=m.article_id WHERE a.id=? AND a.cover_url=CONCAT('/artikel-media/',a.id)",[(int)$id])->fetch();
+    if(!$asset||!in_array($asset['mime'],['image/jpeg','image/png','image/webp','image/avif'],true)){http_response_code(404);exit;}
+    header('X-Content-Type-Options: nosniff');
+    header('Cross-Origin-Resource-Policy: same-origin');
+    header('Content-Type: '.$asset['mime']);
+    header('Content-Length: '.strlen($asset['image']));
+    echo $asset['image'];exit;
+ }
  if($authorized&&$tab==='artikel'){
-    $list=query('SELECT a.id,a.slug,a.title,a.on_home,a.published_at,a.updated_at,m.category,m.seo_score FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id ORDER BY a.updated_at DESC,a.id DESC LIMIT 100')->fetchAll();
+    $list=query('SELECT a.id,a.slug,a.title,a.on_home,a.published_at,a.updated_at,a.cover_url,m.category,m.seo_score FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id ORDER BY a.updated_at DESC,a.id DESC LIMIT 100')->fetchAll();
     $editId=(int)($_GET['edit']??0);
     $edit=$editId>0?query('SELECT a.*,m.category,m.seo_title,m.focus_keyword,m.cover_alt,m.formatted FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id WHERE a.id=?',[$editId])->fetch():[];
     if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$existing['slug']??field('slug'),'cover_url'=>$existing&&$useSaved&&field('cover')===''?$existing['cover_url']:field('cover'),'category'=>field('category'),'seo_title'=>field('seo_title'),'focus_keyword'=>field('focus_keyword'),'cover_alt'=>field('cover_alt'),'formatted'=>field('format_article')==='yes','on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
@@ -382,7 +394,37 @@ try {
 <?php endif; ?>
 </section>
 <?php elseif($tab==='artikel'):?>
-<div class="editor-stack"><section class="panel"><h2><?= !empty($edit['id'])?'Edit artikel':'Tulis artikel baru' ?></h2>
+<div class="editor-stack">
+<section class="panel" id="katalog-artikel">
+ <div class="seo-section-title"><h2>Daftar artikel</h2><a class="program-add" href="/admin/?tab=artikel&amp;new=1#artikel-edit">Tulis artikel</a></div>
+ <p>Kelola draf, artikel terbit, dan artikel yang tampil di beranda.</p>
+ <?php if(!$list):?><p class="empty">Belum ada artikel. Klik Tulis artikel untuk mulai.</p><?php else:?>
+ <div class="program-admin-grid">
+ <?php foreach($list as $r):
+    $cover=(string)($r['cover_url']??'');
+    if($cover==='/artikel-media/'.(int)$r['id'])$cover='/admin/?tab=artikel&asset=cover&id='.(int)$r['id'];
+    elseif(!validCover($cover))$cover='';
+ ?>
+ <article class="program-admin-card">
+  <div class="program-admin-cover"><?php if($cover!==''):?><img src="<?=esc($cover)?>" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><?php else:?><span>Belum ada foto</span><?php endif;?></div>
+  <div class="program-admin-body">
+   <span class="program-admin-status" data-state="<?=$r['published_at']?'published':'draft'?>"><?=$r['published_at']?'Terbit':'Draf'?></span>
+   <h3><?=esc($r['title'])?></h3>
+   <?php if(!empty($r['category'])):?><small class="program-admin-visibility"><?=esc($r['category'])?></small><?php endif;?>
+   <?php if($r['published_at']):?><small class="program-admin-visibility"><?=$r['on_home']?'Ditandai untuk beranda':'Tidak ditandai untuk beranda'?></small><?php endif;?>
+   <span class="program-admin-status">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span>
+   <div class="program-admin-actions">
+    <a class="program-admin-edit" href="/admin/?tab=artikel&amp;edit=<?=(int)$r['id']?>#artikel-edit">Edit</a>
+    <?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat <span aria-hidden="true">↗</span></a><?php endif;?>
+   </div>
+  </div>
+ </article>
+ <?php endforeach;?>
+ </div>
+ <?php endif;?>
+</section>
+<?php if($edit||($_GET['new']??null)==='1'):?>
+<section class="panel" id="artikel-edit"><h2><?= !empty($edit['id'])?'Edit artikel':'Tulis artikel baru' ?></h2>
 <p>Tulis, cek skor SEO, lalu simpan sebagai draf atau terbitkan ke situs.</p>
 <form id="article-form" method="post" action="/admin/?tab=artikel" enctype="multipart/form-data" data-origin="<?=esc('https://'.$host)?>"><?php csrf();?><input type="hidden" name="action" value="article-save"><input type="hidden" name="id" value="<?=esc($edit['id']??0)?>">
 <label>Judul artikel<input name="title" required minlength="3" maxlength="140" value="<?=esc($edit['title']??'')?>"></label>
@@ -427,12 +469,11 @@ try {
   <p><small><strong>Canonical URL:</strong> alamat di atas dipakai saat artikel terbit. Jika slug otomatis bentrok, alamat final diberi akhiran unik.</small></p>
 </details>
 <details class="seo-box" id="article-preview"><summary>Pratinjau isi artikel</summary><div id="article-rendered" class="article-prose"></div></details>
-<div class="actions"><button type="submit" name="publication" value="publish">Terbitkan</button><button class="secondary" name="publication" value="draft"><?=!empty($edit['published_at'])?'Tarik ke draf':'Simpan draf'?></button><?php if(!empty($edit['id'])):?><a href="?tab=artikel">Artikel baru</a><?php endif;?></div></form>
+<div class="actions"><button type="submit" name="publication" value="publish">Terbitkan</button><button class="secondary" name="publication" value="draft"><?=!empty($edit['published_at'])?'Tarik ke draf':'Simpan draf'?></button><?php if(!empty($edit['id'])):?><a href="/admin/?tab=artikel&amp;new=1#artikel-edit">Artikel baru</a><?php endif;?></div></form>
 <script src="/admin/article-editor.js?v=2" defer></script>
-</section><section class="panel"><h2>Daftar artikel</h2>
-<?php if(!$list):?><p class="empty">Belum ada artikel. Tulis artikel pertama di formulir.</p><?php endif;?>
-<?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
-</section></div>
+</section>
+<?php endif;?>
+</div>
 <?php elseif($tab==='program'):?>
 <?php require '/opt/bunyanun/programs-admin-view.php'; ?>
 <?php elseif($tab==='pengaturan'):?>
