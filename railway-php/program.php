@@ -5,7 +5,8 @@ require '/opt/bunyanun/content-common.php';
 require '/opt/bunyanun/programs.php';
 header('Cache-Control: no-store');
 header('Referrer-Policy: same-origin');
-$slug=is_string($_GET['slug']??null)?$_GET['slug']:'';
+$isProgramIndex=in_array(parse_url((string)($_SERVER['REQUEST_URI']??''),PHP_URL_PATH),['/program','/program/'],true);
+$slug=!$isProgramIndex&&is_string($_GET['slug']??null)?$_GET['slug']:'';
 $listing=$slug==='';$program=null;$programs=[];$amounts=[];$unavailable=false;
 try{
  if($listing)$programs=bunProgramsPublicList();else $program=bunPublishedProgram($slug);
@@ -125,4 +126,3 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
  <a href="/bm/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg>Profil</a>
 </nav>
 </body></html>
-
