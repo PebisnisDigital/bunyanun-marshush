@@ -4,6 +4,7 @@ COPY v3/ /var/www/html/v3/
 COPY donasi/ /var/www/html/donasi/
 COPY railway-php/donations.php /var/www/html/api/donations.php
 COPY railway-php/admin/ /var/www/html/admin/
+COPY railway-php/tutorial-shots/ /opt/bunyanun/tutorial-shots/
 COPY railway-php/content.php /var/www/html/api/content.php
 COPY railway-php/article.php /var/www/html/article.php
 COPY railway-php/home.php railway-php/program.php railway-php/program-media.php /var/www/html/
