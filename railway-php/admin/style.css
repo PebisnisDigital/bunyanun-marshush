@@ -310,3 +310,8 @@ button.secondary:hover { background: var(--blue-soft); }
 .team-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
 .team-history article{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .team-history p{margin:2px 0}
+
+.admin-dock[data-items="1"]{grid-template-columns:minmax(0,1fr)}
+.payment-qris{margin:10px 0 14px;text-align:center}
+.payment-qris img{display:block;width:min(240px,100%);height:auto;margin:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+.payment-qris figcaption{font-size:.8rem;color:var(--muted);margin-top:5px}

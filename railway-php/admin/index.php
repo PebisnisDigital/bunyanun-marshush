@@ -62,7 +62,7 @@ $staffId=$authorized?(int)($_SESSION['staff_id']??0):0;
 $staff=null;$role='';$allowedTabs=[];
 $inviteMode=($_GET['invite']??null)==='1'||($_POST['action']??null)==='staff-activate';
 $err='';$blocked=false;
-$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin'],true)?$_GET['tab']:'donasi';
+$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan'],true)?$_GET['tab']:'donasi';
 $flash=$_SESSION['flash']??'';unset($_SESSION['flash']);
 $setupReady=false;
 try {
@@ -117,6 +117,7 @@ try {
         $err='Email atau sandi tidak valid.';
       }
    } elseif(!$authorized) {http_response_code(403);exit('Masuk sebagai admin terlebih dahulu.');}
+   elseif(str_starts_with($action,'payment-')){bunSavePayment($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif(str_starts_with($action,'team-')){bunStaffAdminAction($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif($action==='logout'){
       bunAudit($staffId,'Keluar panel admin');
@@ -277,6 +278,14 @@ try {
      $audit=bunStaffHistory($auditDay,(int)($_GET['p']??1));
      $inviteLink=$_SESSION['team_invite']??null;unset($_SESSION['team_invite']);
  }
+ if($authorized&&$tab==='pengaturan'){
+     $payment=bunPaymentSettings();$banks=bunBanksForSettings($payment);
+     $publicPayment=bunPublicPaymentConfig();
+     if(($_GET['asset']??null)==='qris'){
+         $rev=is_string($_GET['v']??null)&&(bool)preg_match('/^[1-9][0-9]{0,9}$/D',$_GET['v'])?(int)$_GET['v']:0;
+         bunStreamQris(bunQrisMedia($rev,false));
+     }
+ }
  if($authorized&&$tab==='akun'){
      $profile=$staffId>0?($staff??[]):(query('SELECT display_name,email,whatsapp FROM bun_admin_profile WHERE id=1')->fetch()?:[]);
      if($err&&field('action')==='account-profile')$profile=['display_name'=>field('name'),'email'=>field('email'),'whatsapp'=>field('whatsapp')];
@@ -300,8 +309,8 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=10"><script src="/admin/setup.js?v=2" defer></script>
-</head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=11"><script src="/admin/setup.js?v=2" defer></script>
+</head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
 <?php elseif(!$authorized):?>
@@ -315,7 +324,7 @@ try {
 <?php if($setupReady||$inviteMode):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
 <button><?=$inviteMode?'Aktifkan akun':($setupReady?'Buat akses':'Masuk')?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun','admin'=>'Admin'][$tab])?></h1></header>
+<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','admin'=>'Admin','pengaturan'=>'Pengaturan'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -388,6 +397,8 @@ try {
 </section></div>
 <?php elseif($tab==='admin'):?>
 <?php require '/opt/bunyanun/admin-team-view.php'; ?>
+<?php elseif($tab==='pengaturan'):?>
+<?php require '/opt/bunyanun/payment-settings-view.php'; ?>
 <?php elseif($tab==='akun'):?>
 <section class="panel account-panel">
 <h2>Profil admin</h2>
@@ -432,9 +443,10 @@ try {
 <?php endif;endif;endif; ?>
 </main>
 <?php if($authorized&&!$blocked): ?>
-<nav class="admin-dock" aria-label="Menu admin" data-items="<?=count($allowedTabs)?>">
-<?php $navItems=['admin'=>['Admin','users'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'akun'=>['Akun','circle-user-round']]; ?>
-<?php foreach($navItems as $key=>[$caption,$icon]): if(!in_array($key,$allowedTabs,true))continue;$primary=$key==='donasi'&&count($allowedTabs)===5; ?>
+<?php $dockTabs=array_values(array_diff($allowedTabs,['akun'])); ?>
+<nav class="admin-dock" aria-label="Menu admin" data-items="<?=count($dockTabs)?>">
+<?php $navItems=['admin'=>['Admin','users'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'pengaturan'=>['Pengaturan','settings']]; ?>
+<?php foreach($navItems as $key=>[$caption,$icon]): if(!in_array($key,$dockTabs,true))continue;$primary=$key==='donasi'&&count($dockTabs)===5; ?>
 <a class="dock-item<?=$primary?' dock-primary':''?>" href="/admin/?tab=<?=$key?>" <?=$tab===$key?'aria-current="page"':''?>><?=$primary?'<span class="dock-disc">':''?><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#<?=$icon?>"></use></svg><?=$primary?'</span>':''?><span><?=esc($caption)?></span></a>
 <?php endforeach; ?>
 </nav>

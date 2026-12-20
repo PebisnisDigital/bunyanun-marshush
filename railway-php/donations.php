@@ -20,12 +20,16 @@ function publicRow(array $row): array {
 function isDuplicate(PDOException $e): bool {return (int)($e->errorInfo[1] ?? 0)===1062;}
 try {
     $action=strField($_GET,'action'); $method=$_SERVER['REQUEST_METHOD'] ?? '';
+    if($action==='qris'&&$method==='GET'){
+        $v=strField($_GET,'v');
+        bunStreamQris(preg_match('/^[1-9][0-9]{0,9}$/D',$v)?bunQrisMedia((int)$v,true):null);
+    }
     $conf=publicConfig();
     if($action==='config' && $method==='GET'){
         if($conf['mode']==='live') try {checkDatabase();} catch(Throwable $e){send(200,['mode'=>'unavailable']);}
         send(200,$conf);
     }
-    if($conf['mode']!=='live') errorResponse(503,'Pencatatan donasi sungguhan belum aktif.');
+    if(!bunPaymentGate()||($action==='create'&&$conf['mode']!=='live')) errorResponse(503,'Pencatatan donasi sungguhan belum aktif.');
     if(in_array($action,['admin','review'],true) && !hash_equals('Bearer '.setting('DONASI_ADMIN_KEY'),(string)($_SERVER['HTTP_AUTHORIZATION'] ?? ''))) errorResponse(401,'Kunci admin tidak valid.');
     $data=$_GET;
     if($method==='POST'){
@@ -44,6 +48,7 @@ try {
         $m=strField($data,'method'); $amount=$data['amount'] ?? null;
         if(strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL) || !preg_match('/^\+628\d{7,11}$/D',$wa)) errorResponse(400,'Masukkan email dan nomor WhatsApp yang valid.');
         if($m==='qris' && !isset($conf['qris'])) errorResponse(400,'QRIS belum tersedia.');
+        if($m==='transfer' && empty($conf['banks'])) errorResponse(400,'Transfer bank belum tersedia.');
         if(!isUuid($id)||!is_int($amount)||$amount<1000||$amount>100000000||!in_array($m,['transfer','qris'],true)||!preg_match('/^[^\x00-\x1f\x7f]{2,90}$/uD',$payer)) errorResponse(400,'Periksa nominal, metode, dan nama pengirim.');
         $created=true;
         try {query('INSERT INTO bun_donations (id,amount,method,payer,email,whatsapp) VALUES (?,?,?,?,?,?)',[$id,$amount,$m,$payer,$email,$wa]);}

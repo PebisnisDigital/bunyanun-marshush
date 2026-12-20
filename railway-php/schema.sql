@@ -116,3 +116,13 @@ CREATE TABLE IF NOT EXISTS bun_staff_activity (
  happened_at DATETIME NOT NULL,
  INDEX (happened_at,id), INDEX (actor_id,happened_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bun_payment_settings (
+ id TINYINT UNSIGNED PRIMARY KEY,
+ banks_json MEDIUMTEXT NULL,
+ transfer_enabled TINYINT NULL,
+ qris_enabled TINYINT NULL,
+ qris_mime VARCHAR(20) CHARACTER SET ascii NULL,
+ qris_image MEDIUMBLOB NULL,
+ qris_revision INT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -89,7 +89,14 @@ try{
  $('mode').textContent='Pembayaran belum dibuka.';
  $('trackLink').hidden=isAdmin||!live;
  $('track').hidden=!live;$('manage').hidden=!live;
- $('methodChoice').hidden=!live||!config.qris;
+ const transferRadio=$('methodChoice').querySelector('[value="transfer"]');
+ const qrisRadio=$('methodChoice').querySelector('[value="qris"]');
+ const transferOn=live&&Array.isArray(config.banks)&&config.banks.length>0;
+ const qrisOn=live&&typeof config.qris==='string'&&config.qris.length>0;
+ transferRadio.disabled=live&&!transferOn;transferRadio.closest('label').hidden=live&&!transferOn;
+ qrisRadio.disabled=!qrisOn;qrisRadio.closest('label').hidden=!qrisOn;
+ if(live&&qrisOn&&!transferOn)qrisRadio.checked=true;else transferRadio.checked=true;
+ $('methodChoice').hidden=!live||!qrisOn||!transferOn;
  if(isAdmin&&!live)throw Error('Panel verifikasi belum aktif.');
  $(isAdmin?'admin':'donor').hidden=false;
 }catch(err){$('mode').textContent=err.message;}
