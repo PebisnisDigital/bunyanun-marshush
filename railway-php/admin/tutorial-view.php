@@ -82,10 +82,11 @@ $active=is_string($requested)&&isset($visible[$requested])?$requested:null;
  <?php elseif($active==='tim'):?>
  <ol>
   <li>Buka <strong>Pengaturan → Tim Admin</strong>. Isi nama dan email, lalu pilih role sesuai tugasnya.</li>
-  <li>Pilih <strong>Aktifkan langsung</strong> untuk mendapat chat WhatsApp siap salin, atau <strong>Buat undangan</strong> agar admin menetapkan sandi sendiri.</li>
+  <li>Klik <strong>Tambah admin</strong>. Akun langsung aktif. Gunakan <strong>Salin chat WA</strong> untuk membagikan akses.</li>
   <li>Kirim akses melalui chat pribadi. Sandi sementara berlaku 48 jam dan harus diganti saat pertama masuk.</li>
  </ol>
  <figure class="tutorial-shot"><a href="/tutorial/gambar/tim.webp" target="_blank" rel="noopener" aria-label="Perbesar screenshot Tim Admin"><img src="/tutorial/gambar/tim.webp" loading="lazy" decoding="async" alt="Form nama, email, role, dan pilihan aktivasi."></a><figcaption>Contoh tampilan · Ketuk gambar untuk memperbesar</figcaption></figure>
+ <p>Untuk mencabut akses, buka <strong>Atur akses → Hapus admin</strong>, lalu konfirmasi. Riwayat aktivitas tetap tersimpan.</p>
  <a class="tutorial-link" href="/admin/?tab=pengaturan&amp;area=tim">Buka Tim Admin</a>
  <?php elseif($active==='analitik'):?>
  <p>Menu <strong>Analitik</strong> memuat ringkasan kunjungan dan Dashboard SEO. Integrasi Google diatur oleh Superadmin.</p>

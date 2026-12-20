@@ -5,18 +5,13 @@
 <?php if($adminTab==='akun'): ?>
 <section class="panel">
 <h2>Tambah admin</h2>
-<p>Aktifkan langsung dengan sandi sementara, atau buat tautan undangan 7 hari.</p>
+<p>Isi data dan pilih role. Akun langsung aktif dengan sandi sementara.</p>
 <form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?>
 <label>Nama<input name="name" required minlength="2" maxlength="90"></label>
 <label>Email masuk<input name="email" type="email" required maxlength="254"></label>
 <label>Role<select name="role"><?php foreach(BUN_STAFF_ROLES as $key=>$label):?><option value="<?=$key?>" <?=$key==='editor'?'selected':''?>><?=esc($label)?></option><?php endforeach;?></select></label>
-<div class="actions"><button name="action" value="team-direct" data-team-direct hidden>Aktifkan langsung</button><button class="secondary" name="action" value="team-add">Buat undangan</button></div>
+<div class="actions"><button name="action" value="team-direct" data-team-direct hidden>Tambah admin</button></div>
 </form>
-<?php if(is_string($inviteLink)&&$inviteLink!==''): ?>
-<div class="seo-info"><label>Tautan undangan pribadi<input id="team-invite-url" type="text" value="<?=esc($inviteLink)?>" readonly autocomplete="off"></label>
-<button type="button" class="secondary" data-copy-invite="team-invite-url">Salin undangan</button>
-<p class="team-subtitle">Bagikan hanya ke admin yang dituju. Jika sedang login sebagai pemilik, buka tautan di jendela privat untuk memakai akun lain.</p></div>
-<?php endif;?>
 <p id="team-direct-feedback" role="status" hidden></p>
 <div class="seo-info" id="team-direct-result" hidden>
  <strong>Akses admin siap</strong>
@@ -25,17 +20,17 @@
  <div class="actions"><button type="button" data-copy-invite="team-direct-chat">Salin chat WA</button><button type="button" class="secondary" id="team-direct-close">Selesai</button></div>
 </div>
 </section>
-<section class="panel">
+<section class="panel" id="team-admin-list">
 <h2>Daftar admin</h2>
 <div class="team-entry"><h3><?=esc(($ownerProfile['display_name']??'')?:'Pemilik Bunyanun')?></h3>
 <?php if(!empty($ownerProfile['email'])):?><span class="team-subtitle"><?=esc($ownerProfile['email'])?></span><?php endif;?>
 <span class="team-role">Superadmin pemilik</span><small>Role pemilik tidak dapat diturunkan.</small></div>
 <?php foreach($adminRows as $user):$uid=(int)$user['id'];$enabled=(bool)$user['enabled'];$activated=(bool)$user['activated'];?>
-<article class="team-entry">
+<article class="team-entry" data-team-staff="<?=$uid?>">
 <h3><?=esc($user['display_name'])?><?=$staffId===$uid?' (Anda)':''?></h3>
 <span class="team-subtitle"><?=esc($user['email'])?> · Admin #<?=$uid?></span>
 <span class="team-role"><?=esc(BUN_STAFF_ROLES[$user['role']])?></span>
-<small><?=$enabled?(!empty($user['first_login'])?(!empty($user['temp_expired'])?'Sandi sementara kedaluwarsa':'Aktif · belum ganti sandi'):($activated?'Aktif':'Menunggu aktivasi')):'Nonaktif'?></small>
+<small data-team-status><?php if(!$enabled):?>Nonaktif<?php elseif(!empty($user['temp_expired'])):?>Sandi sementara kedaluwarsa<?php elseif($activated):?>Aktif<?php endif;?></small>
 <?php if($staffId!==$uid): ?>
 <details><summary>Atur akses</summary>
 <form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>">
@@ -45,7 +40,14 @@
 <?php if($enabled&&(!$activated||!empty($user['first_login']))):?>
 <form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>"><button class="secondary" name="action" value="team-activate-direct" data-team-direct hidden><?=$activated?'Buat sandi sementara baru':'Aktifkan langsung'?></button></form>
 <?php endif;?>
-<?php if($enabled&&!$activated):?><form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>"><button class="secondary" name="action" value="team-invite">Buat undangan baru</button></form><?php endif;?>
+<details class="team-delete">
+<summary>Hapus admin</summary>
+<p>Admin langsung kehilangan akses. Riwayat aktivitas tetap tersimpan.</p>
+<form method="post" action="/admin/?tab=pengaturan&amp;area=tim"><?php csrf();?><input type="hidden" name="staff_id" value="<?=$uid?>">
+<label class="check"><input type="checkbox" name="confirm_delete" value="yes" required> Ya, hapus akun <?=esc($user['display_name'])?>.</label>
+<button type="submit" name="action" value="team-delete" class="team-delete-button">Hapus akun</button>
+</form>
+</details>
 </details>
 <?php endif;?>
 </article>

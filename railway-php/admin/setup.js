@@ -21,7 +21,17 @@ for(const b of document.querySelectorAll('[data-copy-invite]'))b.addEventListene
  if(!result||!feedback)return;
  const chat=document.getElementById('team-direct-chat');
  const close=document.getElementById('team-direct-close');
- const buttons=[...document.querySelectorAll('[data-team-direct]')];
+ const buttons=()=>[...document.querySelectorAll('[data-team-direct]')];
+ const showButtons=()=>buttons().forEach(b=>{b.hidden=false;});
+ const roster=document.getElementById('team-admin-list');
+ async function refreshRoster(endpoint,id){
+   const current=roster?.querySelector('[data-team-staff="'+Number(id)+'"] [data-team-status]');
+   if(current)current.textContent='Aktif';
+   const response=await fetch(endpoint.href,{credentials:'same-origin',cache:'no-store',redirect:'error'});
+   if(!response.ok)return;
+   const fresh=new DOMParser().parseFromString(await response.text(),'text/html').getElementById('team-admin-list');
+   if(fresh&&roster){roster.replaceChildren(...Array.from(fresh.children));showButtons();}
+ }
  const tell=(message,error=false)=>{
    feedback.textContent=message;feedback.className=error?'error':'notice';feedback.hidden=false;
  };
@@ -33,16 +43,16 @@ for(const b of document.querySelectorAll('[data-copy-invite]'))b.addEventListene
  close.addEventListener('click',()=>{clear();location.reload();});
  window.addEventListener('pagehide',clear);
  let busy=false;
- buttons.forEach(button=>{
-   button.hidden=false;
-   const form=button.form;
-   form.addEventListener('submit',async e=>{
-     if(e.submitter!==button)return;
+ showButtons();
+ document.addEventListener('submit',async e=>{
+     const button=e.submitter;
+     if(!button?.matches('[data-team-direct]'))return;
+     const form=e.target;
      e.preventDefault();
      if(busy)return;
      if(!result.hidden){tell('Salin akses yang sudah tampil, lalu klik Selesai sebelum membuat akses lain.',true);result.scrollIntoView({block:'nearest'});return;}
      const body=new FormData(form);body.set('action',button.value);
-     busy=true;buttons.forEach(b=>b.disabled=true);tell('Menyiapkan akses admin…');
+     busy=true;buttons().forEach(b=>b.disabled=true);tell('Menyiapkan akses admin…');
      try{
        // A submit control named "action" shadows the form.action property.
        const endpoint=new URL(form.getAttribute('action')||location.pathname,location.href);
@@ -75,9 +85,9 @@ for(const b of document.querySelectorAll('[data-copy-invite]'))b.addEventListene
        ].join('\n');
        result.hidden=false;tell('Akun aktif untuk '+data.email+'. Salin chat sebelum menutup halaman.');
        result.scrollIntoView({block:'nearest'});
+       refreshRoster(endpoint,data.id).catch(()=>{});
      }catch(err){
        tell(err instanceof SyntaxError?'Akses belum bisa dikonfirmasi. Muat ulang dan cek daftar admin.':err.message,true);
-     }finally{busy=false;buttons.forEach(b=>b.disabled=false);}
-   });
+     }finally{busy=false;buttons().forEach(b=>b.disabled=false);}
  });
 })();
