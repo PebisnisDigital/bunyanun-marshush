@@ -444,7 +444,8 @@ button{max-width:100%;padding:7px 11px}
 .tutorial-grid .tutorial-cover[data-topic="artikel"] img,.tutorial-grid .tutorial-cover[data-topic="program"] img{object-position:50% 30%}
 .tutorial-card-body{gap:5px;padding:9px 10px}
 .admin-shell .tutorial-card h2{margin:0;color:var(--brand-dark);font-size:clamp(.85rem,2.85vw,1rem);line-height:1.28;overflow-wrap:anywhere}
-.tutorial-card-action{margin-top:auto;padding-top:3px;color:var(--brand);font-size:.74rem;font-weight:750}
+.tutorial-card-action{display:flex;align-items:center;justify-content:center;align-self:stretch;gap:5px;margin-top:auto;min-height:38px;padding:5px 7px;border-radius:7px;background:var(--brand);color:#fff;text-align:center;font-size:.78rem;font-weight:750;line-height:1.2}
+.tutorial-card-link:hover .tutorial-card-action,.tutorial-card-link:focus-visible .tutorial-card-action{background:var(--brand-dark)}
 .tutorial-card-link:hover .tutorial-card-body{background:var(--brand-wash)}
 .tutorial-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;min-height:34px;color:var(--brand-dark);font-weight:750}
 .admin-shell .tutorial-detail{padding-top:10px}
