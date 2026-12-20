@@ -3,6 +3,8 @@ declare(strict_types=1);
 require '/opt/bunyanun/database.php';
 require '/opt/bunyanun/content-common.php';
 require '/opt/bunyanun/article-editor.php';
+require '/opt/bunyanun/google-seo.php';
+require '/opt/bunyanun/google-seo-actions.php';
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: same-origin');
 header('X-Frame-Options: DENY');
@@ -53,8 +55,8 @@ try {
     $setupReady=!$exists && preg_match('/^[0-9a-f]{64}$/D',setting('ADMIN_SETUP_HASH')) && time()<(int)setting('ADMIN_SETUP_UNTIL');
  }
  if (($_SERVER['REQUEST_METHOD']??'')==='POST'){
-   requireCsrf();
    $action=field('action');
+   if($action!=='google-oauth-finish')requireCsrf();
    if ($action==='setup'&&!$authorized){
       if (!throttle()) {http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi sebentar.';}
       elseif(!$setupReady||!hash_equals(setting('ADMIN_SETUP_HASH'),hash('sha256',field('setup_code')))) $err='Tautan penyiapan tidak berlaku.';
@@ -146,6 +148,8 @@ try {
          }
       }
       $tab='artikel';
+   } elseif(str_starts_with($action,'google-')){
+      bunSeoAction($action);
    } elseif($action==='analytics-save'){
       $enabled=field('enabled')==='yes';$id=strtoupper(field('ga_id'));
       if($id!==''&&!preg_match('/^G-[A-Z0-9]{4,20}$/D',$id))flash('Masukkan Measurement ID GA4 dengan format G-…','analytics');
@@ -168,13 +172,25 @@ try {
     if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$existing['slug']??field('slug'),'cover_url'=>$existing&&$useSaved&&field('cover')===''?$existing['cover_url']:field('cover'),'category'=>field('category'),'seo_title'=>field('seo_title'),'focus_keyword'=>field('focus_keyword'),'cover_alt'=>field('cover_alt'),'formatted'=>field('format_article')==='yes','on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
  }
  if($authorized&&$tab==='analytics'){
-    $aset=analyticsSettings();
-    $stats=query('SELECT page, SUM(views) AS total FROM bun_traffic_daily WHERE traffic_day>=DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)),INTERVAL 6 DAY) GROUP BY page')->fetchAll();
+    $view=is_string($_GET['view']??null)&&in_array($_GET['view'],['ringkasan','seo','integrasi'],true)?$_GET['view']:'ringkasan';
+    if($view==='ringkasan'){
+       $aset=analyticsSettings();
+       $stats=query('SELECT page, SUM(views) AS total FROM bun_traffic_daily WHERE traffic_day>=DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)),INTERVAL 6 DAY) GROUP BY page')->fetchAll();
+    }else{
+       $gcfg=bunGoogleConfig();$gReady=bunSeoKey()!==null;
+       $gConnected=bunProperty($gcfg['property_url']??'')!==null&&bunUnseal($gcfg['refresh_token']??null,'refresh')!==null;
+       $gPsi=bunUnseal($gcfg['psi_key']??null,'psi')!==null;
+       if($view==='seo'){
+          $days=(int)($_GET['days']??28);if(!in_array($days,[7,28,90],true))$days=28;
+          $dates=bunSeoDates($days);$range=$gConnected?bunSeoCache($gcfg,'performance',$days.':'.$dates['endDate']):null;
+          $seoRows=bunDashboardRows();$seoTotals=bunDashboardTotals();$seoCache=bunDashboardCache($gcfg);
+       }
+    }
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'];
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=6"><script src="/admin/setup.js" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=7"><script src="/admin/setup.js" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -187,7 +203,7 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <?php if($setupReady):?><label>Ulangi sandi <input name="confirm" type="password" minlength="14" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
 <button><?=$setupReady?'Buat akses':'Masuk'?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analytics & GA4'][$tab])?></h1></header>
+<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -247,6 +263,10 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
 </section></div>
 <?php else:?>
+<nav class="analytics-tabs" aria-label="Menu Analitik"><?php foreach(['ringkasan'=>'Ringkasan & GA4','seo'=>'Dashboard SEO','integrasi'=>'Integrasi Google'] as $k=>$caption):?><a href="/admin/?tab=analytics&amp;view=<?=$k?>" <?=$view===$k?'aria-current="page"':''?>><?=esc($caption)?></a><?php endforeach;?></nav>
+<?php if($view!=='ringkasan'): ?>
+<?php require '/opt/bunyanun/google-seo-views.php'; ?>
+<?php else: ?>
 <section class="panel"><h2>Analytics &amp; Google Analytics 4</h2>
 <p>Data internal hanya menghitung tampilan halaman yang menyetujui analitik. Halaman admin dan donasi tidak dilacak.</p>
 <div class="stats"><?php $mapped=array_column($stats,'total','page');foreach(['beranda'=>'Beranda','artikel'=>'Artikel'] as $k=>$label):?><div><small><?=esc($label)?> · 7 hari</small><strong><?=esc($mapped[$k]??0)?></strong></div><?php endforeach;?></div>
@@ -255,14 +275,14 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <label>Measurement ID GA4 <small>(opsional)</small><input name="ga_id" placeholder="G-XXXXXXXXXX" maxlength="24" value="<?=esc($aset['ga_id']??'')?>"></label>
 <p class="muted">Boleh kosong untuk hitungan internal saja. Laporan Google tersedia di <a href="https://analytics.google.com/" rel="noreferrer">Google Analytics</a>, bukan disalin ke panel ini. Matikan pengukuran formulir dan jangan kirim data pribadi di setelan GA4.</p>
 <button>Simpan pengaturan</button></form></section>
-<?php endif;endif; ?>
+<?php endif;endif;endif; ?>
 </main>
 <?php if($authorized&&!$blocked): ?>
 <nav class="admin-dock" aria-label="Menu admin">
   <a class="dock-item" href="/"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#panels-top-left"></use></svg><span>Beranda</span></a>
   <a class="dock-item" href="/admin/?tab=artikel" <?=$tab==='artikel'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#newspaper"></use></svg><span>Artikel</span></a>
   <a class="dock-item dock-primary" href="/admin/?tab=donasi" <?=$tab==='donasi'?'aria-current="page"':''?>><span class="dock-disc"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#hand-heart"></use></svg></span><span>Donasi</span></a>
-  <a class="dock-item" href="/admin/?tab=analytics" <?=$tab==='analytics'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#list-checks"></use></svg><span>Analytics</span></a>
+  <a class="dock-item" href="/admin/?tab=analytics" <?=$tab==='analytics'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#list-checks"></use></svg><span>Analitik</span></a>
   <details class="dock-account">
     <summary class="dock-item"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg><span>Akun</span></summary>
     <div class="account-menu">

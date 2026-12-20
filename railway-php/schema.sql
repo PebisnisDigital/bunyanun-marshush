@@ -57,3 +57,17 @@ CREATE TABLE IF NOT EXISTS bun_article_media (
  image MEDIUMBLOB NOT NULL,
  FOREIGN KEY (article_id) REFERENCES bun_articles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bun_google_seo (
+ id TINYINT UNSIGNED PRIMARY KEY,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ psi_key TEXT NULL, client_id VARCHAR(255) NULL, client_secret TEXT NULL,
+ property_url VARCHAR(255) NULL, refresh_token TEXT NULL,
+ gsc_checked_at DATETIME NULL, psi_checked_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO bun_google_seo (id) VALUES (1);
+CREATE TABLE IF NOT EXISTS bun_seo_cache (
+ revision INT UNSIGNED NOT NULL, cache_id VARCHAR(100) CHARACTER SET ascii NOT NULL,
+ payload MEDIUMTEXT NOT NULL, updated_at DATETIME NOT NULL,
+ PRIMARY KEY(revision,cache_id), INDEX (updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
