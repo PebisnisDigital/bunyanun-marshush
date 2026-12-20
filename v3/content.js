@@ -10,7 +10,7 @@
       if(!/^[a-z0-9-]{1,140}$/.test(row.slug))continue;
       const tile=el('article','','tile');const link=el('a','','tile-open');link.href='/artikel/'+row.slug;
       const picture=el('img');picture.src='/v3/assets/banner-2.webp';picture.alt='';picture.loading='lazy';picture.referrerPolicy='no-referrer';
-      try {if(row.cover_url&&new URL(row.cover_url).protocol==='https:')picture.src=row.cover_url;}catch{}
+      try {if(row.cover_url){const url=new URL(row.cover_url,location.origin);if(url.protocol==='https:')picture.src=url.href;}}catch{}
       const text=el('div','','tile-body');text.append(el('h3',row.title),el('span','Baca selengkapnya','textlink'));
       link.append(picture,text);tile.append(link);f.append(tile);
    }

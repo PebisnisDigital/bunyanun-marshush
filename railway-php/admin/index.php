@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require '/opt/bunyanun/database.php';
 require '/opt/bunyanun/content-common.php';
+require '/opt/bunyanun/article-editor.php';
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: same-origin');
 header('X-Frame-Options: DENY');
@@ -82,21 +83,69 @@ try {
       try{$p=query("UPDATE bun_donations SET status=?,settlement_ref=?,reviewed_at=UTC_TIMESTAMP() WHERE id=? AND status='pending'",[$status,$status==='verified'?$ref:null,$id]);}
       catch(PDOException $e){if((int)($e->errorInfo[1]??0)===1062)flash('Referensi transaksi sudah digunakan.');throw $e;}
       flash($p->rowCount()?'Status transaksi diperbarui.':'Donasi sudah diproses atau tidak ditemukan.');
+   } elseif($action==='article-seo'){
+      $slug=field('slug')?:bunSlug(field('title'));
+      $p=['title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$slug,'seo_title'=>field('seo_title'),'cover'=>field('has_cover')==='yes','cover_alt'=>field('cover_alt'),'focus_keyword'=>field('focus_keyword'),'host'=>$host,'formatted'=>field('format_article')==='yes'];
+      if(strlen($p['body'])>60000){http_response_code(413);exit;}
+      $result=bunSeo($p);
+      if(field('preview')==='yes')$result['html']=bunArticleHtml($p['body'],$p['formatted']);
+      header('Content-Type: application/json; charset=utf-8');
+      echo json_encode($result,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR);exit;
    } elseif($action==='article-save'){
       $id=(int)field('id');$title=field('title');$excerpt=field('excerpt');$body=field('body');$cover=field('cover');
+      $seoTitle=field('seo_title');$category=field('category');$keyword=field('focus_keyword');$alt=field('cover_alt');
+      $slugInput=field('slug');$slug=$slugInput?:bunSlug($title);
+      $formatted=field('format_article')==='yes';
       $now=field('publication')==='publish';$onHome=field('on_home')==='yes';
-      if(chars($title)<3||chars($title)>140||chars($excerpt)>280||chars($body)<5||strlen($body)>30000||!validCover($cover)){
-          $err='Periksa judul, isi, ringkasan, dan tautan HTTPS untuk foto.'; $tab='artikel';
-      } else {
-          if($id>0) {
-             if(!query('SELECT id FROM bun_articles WHERE id=?',[$id])->fetchColumn())flash('Artikel tidak ditemukan.','artikel');
-             query('UPDATE bun_articles SET title=?,excerpt=?,body=?,cover_url=?,on_home=?,published_at=IF(?,COALESCE(published_at,UTC_TIMESTAMP()),NULL) WHERE id=?',[$title,$excerpt,$body,$cover?:null,(int)$onHome,(int)$now,$id]);
-          } else {
-             $slug=slugify($title).'-'.bin2hex(random_bytes(4));
-             query('INSERT INTO bun_articles (slug,title,excerpt,body,cover_url,on_home,published_at) VALUES (?,?,?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL))',[$slug,$title,$excerpt,$body,$cover?:null,(int)$onHome,(int)$now]);
-          }
-          flash($now?'Artikel diterbitkan.':'Draf artikel disimpan.','artikel');
+      $existing=$id>0?query('SELECT slug,cover_url FROM bun_articles WHERE id=?',[$id])->fetch():null;
+      if($id>0&&!$existing)flash('Artikel tidak ditemukan.','artikel');
+      if($existing)$slug=$existing['slug'];
+      $file=$_FILES['cover_file']??null;$upload=null;$mime=null;
+      if(is_array($file)&&($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){
+         if($file['error']!==UPLOAD_ERR_OK||$file['size']<1||$file['size']>3*1024*1024||!is_uploaded_file($file['tmp_name']))$err='Foto sampul maksimal 3 MB.';
+         else {
+            $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+            $size=getimagesize($file['tmp_name']);
+            if(!in_array($mime,['image/jpeg','image/png','image/webp','image/avif'],true)||!$size||($size['mime']??null)!==$mime||$size[0]*$size[1]>24000000)$err='Pakai foto JPG, PNG, WebP, atau AVIF yang valid.';
+            else {$upload=file_get_contents($file['tmp_name']);if(!is_string($upload)||$upload==='')$err='Foto sampul tidak dapat dibaca.';}
+         }
       }
+      $useSaved=field('keep_cover')==='yes'&&$existing&&(bool)preg_match('~^/artikel-media/\d+$~D',(string)$existing['cover_url']);
+      if($cover!==''&&!validCover($cover))$err='Gunakan tautan HTTPS yang valid untuk foto sampul.';
+      if(chars($title)<3||chars($title)>140||chars($excerpt)>280||chars($body)<5||strlen($body)>60000||chars($seoTitle)>140||chars($category)>100||chars($keyword)>120||chars($alt)>200)$err='Periksa judul, isi, dan batas panjang kolom artikel.';
+      if($id===0&&$slugInput!==''&&!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$slugInput))$err='Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung.';
+      if($id===0&&strlen($slug)>115)$err='Slug maksimal 115 karakter.';
+      if($id===0&&$slug==='')$slug='artikel-'.bin2hex(random_bytes(4));
+      if($id===0&&$err===''&&query('SELECT id FROM bun_articles WHERE slug=?',[$slug])->fetchColumn()){
+         if($slugInput!=='')$err='Slug sudah digunakan. Pilih alamat artikel lain.';
+         else $slug=substr($slug,0,106).'-'.bin2hex(random_bytes(4));
+      }
+      if($err===''){
+         try {
+            db()->beginTransaction();
+            $target=$cover?:($useSaved?$existing['cover_url']:null);
+            if($id>0)query('UPDATE bun_articles SET title=?,excerpt=?,body=?,cover_url=?,on_home=?,published_at=IF(?,COALESCE(published_at,UTC_TIMESTAMP()),NULL),updated_at=UTC_TIMESTAMP() WHERE id=?',[$title,$excerpt,$body,$target,(int)$onHome,(int)$now,$id]);
+            else {
+                query('INSERT INTO bun_articles (slug,title,excerpt,body,cover_url,on_home,published_at) VALUES (?,?,?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL))',[$slug,$title,$excerpt,$body,$target,(int)$onHome,(int)$now]);
+                $id=(int)db()->lastInsertId();
+            }
+            if(is_string($upload)&&$upload!==''){
+               $q=db()->prepare('INSERT INTO bun_article_media (article_id,mime,image) VALUES (?,?,?) ON DUPLICATE KEY UPDATE mime=VALUES(mime),image=VALUES(image)');
+               $q->bindValue(1,$id,PDO::PARAM_INT);$q->bindValue(2,$mime);$q->bindValue(3,$upload,PDO::PARAM_LOB);$q->execute();
+               $target='/artikel-media/'.$id;
+               query('UPDATE bun_articles SET cover_url=? WHERE id=?',[$target,$id]);
+            }elseif(!$useSaved||$cover!=='')query('DELETE FROM bun_article_media WHERE article_id=?',[$id]);
+            $score=bunSeo(['title'=>$title,'excerpt'=>$excerpt,'body'=>$body,'slug'=>$slug,'seo_title'=>$seoTitle,'cover'=>$target,'cover_alt'=>$alt,'focus_keyword'=>$keyword,'host'=>$host,'formatted'=>$formatted])['score'];
+            query('INSERT INTO bun_article_meta (article_id,category,seo_title,focus_keyword,cover_alt,formatted,seo_score) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE category=VALUES(category),seo_title=VALUES(seo_title),focus_keyword=VALUES(focus_keyword),cover_alt=VALUES(cover_alt),formatted=VALUES(formatted),seo_score=VALUES(seo_score)',[$id,$category,$seoTitle,$keyword,$alt,(int)$formatted,$score]);
+            db()->commit();
+            flash($now?'Artikel diterbitkan.':'Draf artikel disimpan.','artikel&edit='.$id);
+         }catch(Throwable $e){
+            if(db()->inTransaction())db()->rollBack();
+            if($e instanceof PDOException&&(int)($e->errorInfo[1]??0)===1062){$err='Slug baru saja digunakan. Coba alamat lain.';$id=0;}
+            else throw $e;
+         }
+      }
+      $tab='artikel';
    } elseif($action==='analytics-save'){
       $enabled=field('enabled')==='yes';$id=strtoupper(field('ga_id'));
       if($id!==''&&!preg_match('/^G-[A-Z0-9]{4,20}$/D',$id))flash('Masukkan Measurement ID GA4 dengan format G-…','analytics');
@@ -113,10 +162,10 @@ try {
     $totals=query("SELECT COUNT(*) AS total, COALESCE(SUM(status='pending'),0) AS pending, COALESCE(SUM(CASE WHEN status='verified' THEN amount ELSE 0 END),0) AS verified_amount FROM bun_donations")->fetch();
  }
  if($authorized&&$tab==='artikel'){
-    $list=query('SELECT id,slug,title,on_home,published_at,updated_at FROM bun_articles ORDER BY updated_at DESC,id DESC LIMIT 100')->fetchAll();
+    $list=query('SELECT a.id,a.slug,a.title,a.on_home,a.published_at,a.updated_at,m.category,m.seo_score FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id ORDER BY a.updated_at DESC,a.id DESC LIMIT 100')->fetchAll();
     $editId=(int)($_GET['edit']??0);
-    $edit=$editId>0?query('SELECT * FROM bun_articles WHERE id=?',[$editId])->fetch():[];
-    if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'cover_url'=>field('cover'),'on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
+    $edit=$editId>0?query('SELECT a.*,m.category,m.seo_title,m.focus_keyword,m.cover_alt,m.formatted FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id WHERE a.id=?',[$editId])->fetch():[];
+    if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$existing['slug']??field('slug'),'cover_url'=>$existing&&$useSaved&&field('cover')===''?$existing['cover_url']:field('cover'),'category'=>field('category'),'seo_title'=>field('seo_title'),'focus_keyword'=>field('focus_keyword'),'cover_alt'=>field('cover_alt'),'formatted'=>field('format_article')==='yes','on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
  }
  if($authorized&&$tab==='analytics'){
     $aset=analyticsSettings();
@@ -125,7 +174,7 @@ try {
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'];
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=5"><script src="/admin/setup.js" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=6"><script src="/admin/setup.js" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -153,17 +202,49 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <div class="actions"><?php if($page>1): ?><a href="?tab=donasi&amp;status=<?=esc($filter)?>&amp;p=<?=$page-1?>">Sebelumnya</a><?php endif; ?><?php if($offset+30<$matched): ?><a href="?tab=donasi&amp;status=<?=esc($filter)?>&amp;p=<?=$page+1?>">Berikutnya</a><?php endif; ?></div>
 </section>
 <?php elseif($tab==='artikel'):?>
-<div class="editor-stack"><section class="panel"><h2><?= !empty($edit['id'])?'Edit artikel':'Tambah artikel' ?></h2>
-<form method="post" action="/admin/?tab=artikel"><?php csrf();?><input type="hidden" name="action" value="article-save"><input type="hidden" name="id" value="<?=esc($edit['id']??0)?>">
-<label>Judul<input name="title" required minlength="3" maxlength="140" value="<?=esc($edit['title']??'')?>"></label>
-<label>Ringkasan <small>(opsional)</small><textarea name="excerpt" rows="2" maxlength="280"><?=esc($edit['excerpt']??'')?></textarea></label>
-<label>Isi artikel<textarea name="body" rows="9" minlength="5" maxlength="15000" required><?=esc($edit['body']??'')?></textarea></label>
-<label>Link foto sampul <small>(opsional, HTTPS)</small><input name="cover" type="url" maxlength="1000" value="<?=esc($edit['cover_url']??'')?>"></label>
+<div class="editor-stack"><section class="panel"><h2><?= !empty($edit['id'])?'Edit artikel':'Tulis artikel baru' ?></h2>
+<p>Tulis, cek skor SEO, lalu simpan sebagai draf atau terbitkan ke situs.</p>
+<form id="article-form" method="post" action="/admin/?tab=artikel" enctype="multipart/form-data" data-origin="<?=esc('https://'.$host)?>"><?php csrf();?><input type="hidden" name="action" value="article-save"><input type="hidden" name="id" value="<?=esc($edit['id']??0)?>">
+<label>Judul artikel<input name="title" required minlength="3" maxlength="140" value="<?=esc($edit['title']??'')?>"></label>
+<label>Kategori <small>(opsional)</small><input name="category" maxlength="100" value="<?=esc($edit['category']??'')?>" placeholder="Contoh: Kabar Pesantren"></label>
+<label>Judul SEO <small>(opsional)</small><input name="seo_title" maxlength="140" value="<?=esc($edit['seo_title']??'')?>" placeholder="Kosongkan untuk memakai judul artikel"></label>
+<label>Ringkasan / deskripsi pencarian<textarea name="excerpt" rows="3" maxlength="280"><?=esc($edit['excerpt']??'')?></textarea><small id="seo-desc-count">Panduan: 70–165 karakter.</small></label>
+<label>Kata kunci fokus<input name="focus_keyword" maxlength="120" value="<?=esc($edit['focus_keyword']??'')?>" placeholder="Contoh: sedekah subuh"></label>
+<label>Alamat artikel (slug)<input name="slug" maxlength="115" value="<?=esc($edit['slug']??'')?>" <?=!empty($edit['id'])?'readonly':''?> placeholder="Otomatis dari judul jika kosong"><small><?=!empty($edit['id'])?'URL artikel lama dipertahankan.':'Gunakan huruf kecil, angka, dan tanda hubung.'?></small></label>
+<label class="check"><input type="checkbox" name="format_article" value="yes" <?=empty($edit['id'])||!empty($edit['formatted'])?'checked':''?>> Gunakan format subjudul, tautan, gambar, dan daftar</label>
+<div class="article-tools" aria-label="Format isi artikel">
+<?php foreach(['h2'=>'H2','h3'=>'H3','h4'=>'H4','bold'=>'Tebal','italic'=>'Miring','underline'=>'Garis bawah','list'=>'• Daftar','ordered'=>'1. Daftar','quote'=>'Kutipan','link'=>'Tautan','image'=>'Gambar URL','table'=>'Tabel'] as $k=>$v):?><button class="secondary" type="button" data-editor-command="<?=$k?>"><?=esc($v)?></button><?php endforeach;?>
+</div>
+<label>Isi artikel<textarea name="body" rows="12" minlength="5" maxlength="30000" required><?=esc($edit['body']??'')?></textarea><small>Judul artikel menjadi H1. Gunakan H2 untuk subjudul utama. Pisahkan paragraf dengan baris kosong.</small></label>
+<?php $coverVal=(string)($edit['cover_url']??'');$localCover=(bool)preg_match('~^/artikel-media/\d+$~D',$coverVal); ?>
+<?php if($localCover):?><label class="check"><input type="checkbox" name="keep_cover" value="yes" checked> Pertahankan sampul yang sudah diunggah</label><?php endif;?>
+<label>Unggah foto sampul <small>(JPG, PNG, WebP, AVIF · maks. 3 MB)</small><input name="cover_file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.avif"></label>
+<label>Atau tautan foto sampul <small>(HTTPS)</small><input name="cover" type="url" maxlength="1000" value="<?=esc($localCover?'':$coverVal)?>"></label>
+<label>Deskripsi foto sampul (alt text)<input name="cover_alt" maxlength="200" value="<?=esc($edit['cover_alt']??'')?>" placeholder="Jelaskan apa yang tampak di foto"></label>
 <label class="check"><input type="checkbox" name="on_home" value="yes" <?= !isset($edit['on_home'])||(bool)$edit['on_home']?'checked':'' ?>> Tampilkan di beranda setelah terbit</label>
-<div class="actions"><button type="submit" name="publication" value="publish">Terbitkan</button><button class="secondary" name="publication" value="draft">Simpan draf</button><?php if(!empty($edit['id'])):?><a href="?tab=artikel">Artikel baru</a><?php endif;?></div></form>
+<section class="seo-box" aria-labelledby="seo-heading">
+  <div class="seo-head"><h3 id="seo-heading">Skor SEO Artikel</h3><output id="seo-score">— / 100</output></div>
+  <progress id="seo-progress" max="100" value="0" aria-label="Skor SEO artikel"></progress>
+  <p id="seo-status" role="status" aria-live="polite">Mulai menulis untuk melihat skor.</p>
+  <p id="seo-stats" class="muted"></p><div id="seo-checks"></div>
+  <p><small>Skor ini panduan editorial, bukan skor dari Google. Tampilan Railway saat ini belum dibuka untuk pengindeksan.</small></p>
+</section>
+<details class="seo-box" id="search-preview">
+  <summary>Pratinjau Google</summary>
+  <div class="article-tools" role="group" aria-label="Ukuran pratinjau">
+    <button type="button" class="secondary" data-preview-size="desktop" aria-pressed="true">Desktop</button>
+    <button type="button" class="secondary" data-preview-size="mobile" aria-pressed="false">HP</button>
+  </div>
+  <div id="search-card"><small>Bunyanun Marshush</small><div id="seo-url"></div><strong id="seo-result-title">Judul artikel | Bunyanun Marshush</strong><p id="seo-result-desc">Ringkasan artikel akan tampil di sini.</p></div>
+  <small>Ini simulasi. Google dapat menampilkan judul dan deskripsi berbeda.</small>
+  <p><small><strong>Canonical URL:</strong> alamat di atas dipakai saat artikel terbit. Jika slug otomatis bentrok, alamat final diberi akhiran unik.</small></p>
+</details>
+<details class="seo-box" id="article-preview"><summary>Pratinjau isi artikel</summary><div id="article-rendered" class="article-prose"></div></details>
+<div class="actions"><button type="submit" name="publication" value="publish">Terbitkan</button><button class="secondary" name="publication" value="draft"><?=!empty($edit['published_at'])?'Tarik ke draf':'Simpan draf'?></button><?php if(!empty($edit['id'])):?><a href="?tab=artikel">Artikel baru</a><?php endif;?></div></form>
+<script src="/admin/article-editor.js?v=1" defer></script>
 </section><section class="panel"><h2>Daftar artikel</h2>
 <?php if(!$list):?><p class="empty">Belum ada artikel. Tulis artikel pertama di formulir.</p><?php endif;?>
-<?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?></p><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
+<?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
 </section></div>
 <?php else:?>
 <section class="panel"><h2>Analytics &amp; Google Analytics 4</h2>

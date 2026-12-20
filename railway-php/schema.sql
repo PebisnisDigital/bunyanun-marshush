@@ -40,3 +40,20 @@ CREATE TABLE IF NOT EXISTS bun_traffic_daily (
  traffic_day DATE NOT NULL, page ENUM('beranda','artikel') NOT NULL,
  views BIGINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY(traffic_day,page)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS bun_article_meta (
+ article_id INT UNSIGNED PRIMARY KEY,
+ category VARCHAR(100) NOT NULL DEFAULT '',
+ seo_title VARCHAR(140) NOT NULL DEFAULT '',
+ focus_keyword VARCHAR(120) NOT NULL DEFAULT '',
+ cover_alt VARCHAR(200) NOT NULL DEFAULT '',
+ formatted TINYINT NOT NULL DEFAULT 0,
+ seo_score TINYINT UNSIGNED NULL,
+ FOREIGN KEY (article_id) REFERENCES bun_articles(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bun_article_media (
+ article_id INT UNSIGNED PRIMARY KEY,
+ mime VARCHAR(24) CHARACTER SET ascii NOT NULL,
+ image MEDIUMBLOB NOT NULL,
+ FOREIGN KEY (article_id) REFERENCES bun_articles(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

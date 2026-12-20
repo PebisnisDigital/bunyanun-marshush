@@ -6,7 +6,9 @@ COPY railway-php/donations.php /var/www/html/api/donations.php
 COPY railway-php/admin/ /var/www/html/admin/
 COPY railway-php/content.php /var/www/html/api/content.php
 COPY railway-php/article.php /var/www/html/article.php
-COPY railway-php/content-common.php /opt/bunyanun/content-common.php
+COPY railway-php/content-common.php railway-php/article-editor.php /opt/bunyanun/
+COPY railway-php/article-media.php /var/www/html/article-media.php
+RUN printf 'upload_max_filesize=3M\npost_max_size=4M\n' > /usr/local/etc/php/conf.d/bunyanun-article.ini
 COPY railway-php/health.php /var/www/html/health.php
 COPY railway-php/database.php railway-php/schema.sql /opt/bunyanun/
 COPY railway-php/bootstrap.php /opt/bunyanun/bootstrap.php
