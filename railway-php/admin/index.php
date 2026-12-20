@@ -288,7 +288,7 @@ try {
     $where=$programFilter==='all'?'':' WHERE state=?';$args=$where?[$programFilter]:[];
     $programPages=max(1,(int)ceil((int)query("SELECT COUNT(*) FROM bun_programs$where",$args)->fetchColumn()/25));
     $num=$_GET['p']??'1';$programPage=is_string($num)&&ctype_digit($num)?max(1,min($programPages,(int)$num)):1;$programOffset=($programPage-1)*25;
-    $programRows=query("SELECT id,slug,title,state,listed FROM bun_programs$where ORDER BY updated_at DESC,id DESC LIMIT 25 OFFSET $programOffset",$args)->fetchAll();
+    $programRows=query("SELECT id,slug,title,state,listed,has_image,legacy_cover,revision FROM bun_programs$where ORDER BY updated_at DESC,id DESC LIMIT 25 OFFSET $programOffset",$args)->fetchAll();
     $pickId=$_GET['edit']??null;
     $programEdit=is_string($pickId)&&preg_match('/^[1-9][0-9]{0,9}$/D',$pickId)?query('SELECT * FROM bun_programs WHERE id=?',[(int)$pickId])->fetch():(($_GET['new']??null)==='1'?[]:null);
  }
@@ -340,7 +340,7 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=15"><script src="/admin/setup.js?v=2" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=16"><script src="/admin/setup.js?v=2" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
