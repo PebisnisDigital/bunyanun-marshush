@@ -395,3 +395,19 @@ button{max-width:100%;padding:7px 11px}
 .home-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.home-editor-actions button{width:auto;min-height:44px}
 .home-preview-card iframe{display:block;width:100%;max-width:390px;height:620px;margin:0 auto;border:1px solid #dce5db;border-radius:15px;background:#fff}
 @media(max-width:360px){.home-fields{grid-template-columns:1fr}}
+
+/* Program catalog in the compact admin shell. */
+.program-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2.3vw,12px);margin-top:11px}
+.program-admin-card{min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid var(--brand-line);border-radius:12px;overflow:hidden}
+.program-admin-cover{position:relative;display:grid;place-items:center;aspect-ratio:4/3;background:var(--brand-wash);border-bottom:1px solid var(--brand-line);min-width:0;overflow:hidden;color:var(--muted);font-size:.75rem;text-align:center}
+.program-admin-cover img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;min-height:0}
+.program-admin-body{display:flex;flex:1;align-items:flex-start;flex-direction:column;gap:5px;padding:9px}
+.admin-shell .program-admin-card h3{font-size:clamp(.86rem,2.8vw,.97rem);line-height:1.3;margin:0;overflow-wrap:anywhere}
+.program-admin-status{background:var(--brand-wash);color:var(--brand-dark);border-radius:99px;padding:2px 7px;font-size:.71rem;font-weight:750}
+.program-admin-status[data-state="published"]{background:var(--brand-tint)}
+.program-admin-status[data-state="archived"]{background:#f2eee4;color:#5d5038}
+.program-admin-visibility{font-size:.69rem;color:var(--muted);line-height:1.25}
+.program-admin-actions{align-self:stretch;display:flex;flex-wrap:wrap;gap:5px;margin-top:auto;padding-top:4px}
+.program-admin-actions a{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:1 0 auto;min-height:36px;border-radius:7px;border:1px solid var(--brand-line);padding:3px 6px;color:var(--brand-dark);text-decoration:none;font-size:.76rem;font-weight:750;white-space:nowrap}
+.program-admin-actions a:hover,.program-admin-actions .program-admin-edit{background:var(--brand-tint)}
+.program-admin-actions a:focus-visible{outline-offset:-3px}
