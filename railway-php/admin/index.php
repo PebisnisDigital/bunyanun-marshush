@@ -124,10 +124,10 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'];
-?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=2"><script src="/admin/setup.js" defer></script>
+?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=3"><script src="/admin/setup.js" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
-<main>
+<main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
 <?php elseif(!$authorized):?>
 <section class="panel auth"><p class="eyebrow">Panel pengurus</p><h1><?= $setupReady?'Buat akses admin':'Masuk admin' ?></h1>
@@ -138,9 +138,7 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <?php if($setupReady):?><label>Ulangi sandi <input name="confirm" type="password" minlength="14" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
 <button><?=$setupReady?'Buat akses':'Masuk'?></button></form></section>
 <?php else: ?>
-<div class="page-heading"><p class="eyebrow">Panel pengurus</p><h1>Admin Bunyanun Marshush</h1></div>
-<nav class="tabs" aria-label="Menu admin"><?php foreach(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analytics & GA4'] as $k=>$v): ?><a href="/admin/?tab=<?=$k?>" <?= $k===$tab?'aria-current="page"':'' ?>><?=esc($v)?></a><?php endforeach; ?>
-<form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar</button></form></nav>
+<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analytics & GA4'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -155,7 +153,7 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <div class="actions"><?php if($page>1): ?><a href="?tab=donasi&amp;status=<?=esc($filter)?>&amp;p=<?=$page-1?>">Sebelumnya</a><?php endif; ?><?php if($offset+30<$matched): ?><a href="?tab=donasi&amp;status=<?=esc($filter)?>&amp;p=<?=$page+1?>">Berikutnya</a><?php endif; ?></div>
 </section>
 <?php elseif($tab==='artikel'):?>
-<div class="split"><section class="panel"><h2><?= !empty($edit['id'])?'Edit artikel':'Tambah artikel' ?></h2>
+<div class="editor-stack"><section class="panel"><h2><?= !empty($edit['id'])?'Edit artikel':'Tambah artikel' ?></h2>
 <form method="post" action="/admin/?tab=artikel"><?php csrf();?><input type="hidden" name="action" value="article-save"><input type="hidden" name="id" value="<?=esc($edit['id']??0)?>">
 <label>Judul<input name="title" required minlength="3" maxlength="140" value="<?=esc($edit['title']??'')?>"></label>
 <label>Ringkasan <small>(opsional)</small><textarea name="excerpt" rows="2" maxlength="280"><?=esc($edit['excerpt']??'')?></textarea></label>
@@ -177,4 +175,20 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <p class="muted">Boleh kosong untuk hitungan internal saja. Laporan Google tersedia di <a href="https://analytics.google.com/" rel="noreferrer">Google Analytics</a>, bukan disalin ke panel ini. Matikan pengukuran formulir dan jangan kirim data pribadi di setelan GA4.</p>
 <button>Simpan pengaturan</button></form></section>
 <?php endif;endif; ?>
-</main></body></html>
+</main>
+<?php if($authorized&&!$blocked): ?>
+<nav class="admin-dock" aria-label="Menu admin">
+  <a class="dock-item" href="/"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#panels-top-left"></use></svg><span>Beranda</span></a>
+  <a class="dock-item" href="/admin/?tab=artikel" <?=$tab==='artikel'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#newspaper"></use></svg><span>Artikel</span></a>
+  <a class="dock-item dock-primary" href="/admin/?tab=donasi" <?=$tab==='donasi'?'aria-current="page"':''?>><span class="dock-disc"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#hand-heart"></use></svg></span><span>Donasi</span></a>
+  <a class="dock-item" href="/admin/?tab=analytics" <?=$tab==='analytics'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#list-checks"></use></svg><span>Analytics</span></a>
+  <details class="dock-account">
+    <summary class="dock-item"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg><span>Akun</span></summary>
+    <div class="account-menu">
+      <strong>Akun pengurus</strong>
+      <form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar dari admin</button></form>
+    </div>
+  </details>
+</nav>
+<?php endif; ?>
+</body></html>
