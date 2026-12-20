@@ -14,7 +14,7 @@ function bunRoleTabs(string $role): array {
     };
 }
 function bunCanAct(string $role,string $action): bool {
-    if(in_array($action,['program-save','home-preview','home-draft','home-publish'],true))return $role==='superadmin';
+    if(in_array($action,['program-save','home-preview','home-draft','home-publish','home-upload'],true))return $role==='superadmin';
     if(in_array($action,['logout','account-profile','account-password'],true))return $role!=='';
     if(str_starts_with($action,'team-')||str_starts_with($action,'payment-')||str_starts_with($action,'google-')||$action==='analytics-save')return $role==='superadmin';
     return in_array($action,['article-seo','article-save'],true)&&in_array('artikel',bunRoleTabs($role),true);

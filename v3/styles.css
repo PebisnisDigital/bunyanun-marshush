@@ -28,7 +28,7 @@ dialog{border:0;margin:0;padding:0;background:white;color:var(--ink);box-shadow:
 .backdrops,.scene{position:fixed;inset:0;pointer-events:none}
 .backdrops{z-index:0;overflow:hidden;background:#fff}
 .scene{background-position:center bottom;background-size:cover;background-repeat:no-repeat;filter:blur(var(--scene-blur));transform:scale(var(--scene-scale));will-change:opacity}
-.opening-scene{background-image:linear-gradient(0deg,#003d27c9 0%,transparent 28%),url(assets/students.webp);opacity:var(--hero-show);transform:translateY(var(--scene-shift)) scale(var(--scene-scale))}
+.opening-scene{background-image:linear-gradient(0deg,#003d27c9 0%,transparent 28%),var(--home-opening-photo,url(assets/students.webp));opacity:var(--hero-show);transform:translateY(var(--scene-shift)) scale(var(--scene-scale))}
 .stage-scene{opacity:var(--stage-show);background-position:center;background-image:linear-gradient(0deg,#003d2782,transparent 26%),linear-gradient(90deg,#f6f8f3aa,#ffffff39 66%,#ffffff6b),url(assets/banner-2.webp)}
 .stage-scene::after{content:"Bunyanun\a Marshush";position:absolute;top:45%;left:4%;color:var(--brand);font-size:clamp(30px,3.4vw,52px);font-weight:800;line-height:.94;letter-spacing:-.055em;white-space:pre}
 main#scroller{position:relative;z-index:1}
@@ -143,3 +143,5 @@ main#scroller{position:relative;z-index:1}
 @media(max-width:420px){.bun-video-grid{grid-template-columns:minmax(0,1fr);gap:12px}}
 
 #home-opening{color:inherit}.stage section[hidden],.stage nav[hidden]{display:none!important}
+
+.banner-tools[hidden]{display:none!important}

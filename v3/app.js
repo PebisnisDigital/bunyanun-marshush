@@ -3,6 +3,14 @@ const $ = id => document.getElementById(id);
 const homeData = (()=>{try { return JSON.parse($('bun-home-data')?.textContent||'null'); } catch { return null; }})();
 const homeEscape = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(homeData?.opening&&$('home-opening')) $('home-opening').textContent=homeData.opening;
+const homePhoto=(v)=>{
+ if(typeof v!=='string')return '';
+ if(/^\/home-media\/[1-9]\d{0,9}$/.test(v))return v;
+ if(homeData?.preview&&/^\/admin\/\?tab=pengaturan&area=beranda&asset=photo&id=[1-9]\d{0,9}$/.test(v))return v;
+ try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}
+};
+const openingPhoto=homePhoto(homeData?.photos?.opening);
+if(openingPhoto)document.documentElement.style.setProperty('--home-opening-photo','url('+JSON.stringify(openingPhoto)+')');
 const DONATION_URL='/donasi/';
 const CALCULATOR='/kalkulator-zakat/';
 const VIDEO='https://www.youtube.com/@bunyanuntv5534';
@@ -17,7 +25,7 @@ const choices = [
  ['Zakat','notebook-text','#3d7b70','Pelajari informasi zakat atau hitung perkiraannya di kalkulator.'],
  ['Program Lainnya','panels-top-left','#226ea2','Lihat program donasi pendidikan, dakwah, dan wakaf yang ditayangkan.']
 ];
-const banners = [
+const originalBanners = [
  ['Hadiah Quran','Hadiahkan Al-Qur’an','Bantu sediakan mushaf Al-Qur’an.',0],
  ['Pendidikan Santri','Mencetak 1.000 Ulama','Dukung pendidikan calon ulama.',1],
  ['Sedekah Rutin','Sedekah Subuh','Bantu kebutuhan harian pesantren.',2],
@@ -59,19 +67,26 @@ const byGroup=key=>catalog.find(x=>x.key===key);
 const toGroup=key=>({program:'/program/',artikel:'/artikel/',zakat:'/kategori/zakat/'}[key]||`#jelajah/${key}`);
 const categoryLinks=['/campaign/zakat-maal/','/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/',...choices.slice(2,6).map(c=>detail(c[0])),toGroup('zakat'),toGroup('program')];
 const thumb=(src,alt='')=>`<img src="${src}" loading="lazy" decoding="async" alt="${alt}">`;
+const banners=Array.isArray(homeData?.slides)?homeData.slides:originalBanners.map(([label,title,caption,preset])=>({label,title,caption,preset}));
+const presetLinks=['Hadiah Quran','Mencetak 1.000 Ulama','Sedekah Subuh','Bangun Pesantren'];
 function getSlide(i,clone=false){
- const [k,t,d,art]=banners[i];
- const edited=homeData?.slides?.[i];
- const dest=edited?.program;
- const href=dest?(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dest)?'/campaign/'+dest+'/':'/program/'):[detail('Hadiah Quran'),detail('Mencetak 1.000 Ulama'),detail('Sedekah Subuh'),detail('Bangun Pesantren')][i];
- const title=homeEscape(edited?.title??t), label=homeEscape(edited?.label??k), caption=homeEscape(edited?.caption??d);
- const pic=edited?.image&&/^https:\/\//i.test(edited.image)?homeEscape(edited.image):slidePic(art);
- return `<a class="banner banner-${art}" data-real="${i}" ${clone?'aria-hidden="true" tabindex="-1"':'aria-label="'+title+'"'} href="${href}" draggable="false"><img src="${pic}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt=""><span class="banner-copy"><small>${label}</small><strong>${title}</strong><em>${caption}</em></span></a>`;
+ const slide=banners[i];
+ const preset=Number.isInteger(slide.preset)&&slide.preset>=0&&slide.preset<presetLinks.length?slide.preset:-1;
+ const art=Math.max(0,preset);
+ const dest=slide.program;
+ const href=dest?(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(dest)?'/campaign/'+dest+'/':'/program/'):(preset<0?'/program/':detail(presetLinks[preset]));
+ const title=homeEscape(slide.title),label=homeEscape(slide.label),caption=homeEscape(slide.caption);
+ const pic=homeEscape(homePhoto(slide.image)||slidePic(art));
+ return `<a class="banner banner-${art}" data-real="${i}" ${clone?'aria-hidden="true" tabindex="-1"':'aria-label="'+title+'"'} href="${href}" draggable="false"><img src="${pic}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt=""><span class="banner-copy">${label?'<small>'+label+'</small>':''}<strong>${title}</strong>${caption?'<em>'+caption+'</em>':''}</span></a>`;
 }
-const count=banners.length;
+const count=banners.length,auto=$('autoplay'),dotsEl=$('dots'),tools=$('banner-tools');
+let resizeBanner=()=>{};
+if(count===0){$('banners').hidden=true;}
+else if(count===1){track.innerHTML=getSlide(0);track.tabIndex=-1;track.removeAttribute('aria-label');tools.hidden=true;}
+else {
 track.innerHTML=getSlide(count-1,true)+banners.map((_,i)=>getSlide(i)).join('')+getSlide(0,true);
-$('dots').innerHTML=banners.map((_,i)=>`<button type="button" aria-label="Ke slide ${i+1}" aria-current="${i===0}" data-dot="${i}"></button>`).join('');
-const dots=[...$('dots').children],auto=$('autoplay');
+dotsEl.innerHTML=banners.map((_,i)=>`<button type="button" aria-label="Ke slide ${i+1}" aria-current="${i===0}" data-dot="${i}"></button>`).join('');
+const dots=[...dotsEl.children];
 let physical=1,logical=0, settleTimer=0,holdUntil=0,paused=reduced.matches,dragging=false,blockClickUntil=0;
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const markDot=i=>{
@@ -143,6 +158,8 @@ setInterval(()=>{
  const r=track.getBoundingClientRect();
  if(!paused&&!document.hidden&&view.hidden&&!drawer.open&&!dragging&&!track.matches(':hover,:focus-within')&&r.bottom>50&&r.top<innerHeight*.82&&performance.now()>holdUntil)advance(1,false);
 },4800);
+resizeBanner=()=>moveSlide(logical+1,false,true);
+}
 
 $('categories').innerHTML=choices.map(([t,i,c],n)=>`<a href="${categoryLinks[n]}"><span class="category-icon" style="--icon:${c}">${ico(i)}</span>${t}</a>`).join('');
 const header=(group,label=group.title,actionLabel='Lihat Semua')=>`<div class="section-title"><h2>${label}</h2><a class="textlink" href="${toGroup(group.key)}">${actionLabel}</a></div>`;
@@ -169,7 +186,7 @@ $('sections').innerHTML=
 <section class="section" id="program">${header(pg,'Kategori Donasi','Lihat Semua Program')}${cardRail(pg,'program')}</section>
 <section class="section" id="berita"><div class="section-title"><h2>Program Unggulan</h2><a class="textlink" href="/program/">Lihat Semua</a></div>${featuredMarkup??'<a class="news-row" href="/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/"><img src="/v3/migrasi/ulama.webp" loading="lazy" decoding="async" alt=""><span><strong>Seribu Rupiah untuk Lahirnya Seribu Ulama</strong><small>Pendidikan dan pembinaan santri</small></span></a><a class="news-row" href="/campaign/zakat-maal/"><img src="/v3/migrasi/quran.webp" loading="lazy" decoding="async" alt=""><span><strong>Hadiahkan Al-Qur’an, Alirkan Pahala Dakwah</strong><small>Mushaf untuk santri dan masyarakat</small></span></a>'}</section>
 <section class="section" id="artikel">${header(zakat)}${textRows(zakat)}</section>
-<section class="section" id="kemitraan">${header(csr)}<div class="feature">${thumb(slidePic(0))}<div><h3>Dukungan CSR</h3><p>Hubungi pengurus untuk membahas dukungan bagi pendidikan Islam dan dakwah.</p><a class="feature-link" href="${detail('Dukungan CSR')}">Info Kemitraan</a></div></div></section>
+<section class="section" id="kemitraan">${header(csr)}<div class="feature">${thumb(homeEscape(homePhoto(homeData?.photos?.csr)||slidePic(0)))}<div><h3>Dukungan CSR</h3><p>Hubungi pengurus untuk membahas dukungan bagi pendidikan Islam dan dakwah.</p><a class="feature-link" href="${detail('Dukungan CSR')}">Info Kemitraan</a></div></div></section>
 <section class="section" id="video"><div class="section-title"><h2>Video Inspiratif</h2><a class="textlink" href="${VIDEO}" target="_blank" rel="noopener noreferrer">Kanal YouTube</a></div><div class="bun-video-grid">${videos}</div></section>
 <section class="section" id="informasi-donatur">${header(guide,'Informasi Donatur')}<div class="faq-rows">${faqRows}</div></section>
 <section class="section" id="cerita"><div class="section-title"><h2>Doa-doa Orang Baik</h2></div><div class="vision"><p>Kenali cerita dan doa yang menyertai program donasi.</p><a class="textlink" href="${detail('Doa-doa Orang Baik')}">Lihat Informasi</a></div></section>
@@ -218,7 +235,7 @@ function motion(){
 }
 function queueMotion(){if(!raf)raf=requestAnimationFrame(motion);}
 scroller.addEventListener('scroll',queueMotion,{passive:true});
-window.addEventListener('resize',()=>{queueMotion();moveSlide(logical+1,false,true);},{passive:true});
+window.addEventListener('resize',()=>{queueMotion();resizeBanner();},{passive:true});
 reduced.addEventListener('change',queueMotion);
 function jump(id){
  const t=document.getElementById(id.slice(1));

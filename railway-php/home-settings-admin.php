@@ -1,17 +1,38 @@
 <?php
 declare(strict_types=1);
 function bunHomeFromForm(): array {
+    $slides=$_POST['slides']??[];
+    if(!is_array($slides))throw new DomainException('Format slide tidak valid.');
+    foreach($slides as &$slide){
+        if(!is_array($slide))throw new DomainException('Format slide tidak valid.');
+        $slide['image']=bunHomePostedImage($slide);
+    }
+    unset($slide);
+    $photos=[];
+    foreach(['opening','csr'] as $key){
+        $raw=$_POST['photos'][$key]??[];
+        if(!is_array($raw))throw new DomainException('Format foto tidak valid.');
+        $photos[$key]=bunHomePostedImage($raw);
+    }
     return bunHomeNormalize([
         'opening'=>$_POST['opening']??'','article_mode'=>$_POST['article_mode']??'auto',
         'articles'=>$_POST['articles']??[],'programs'=>$_POST['programs']??[],
-        'hidden'=>array_values(array_diff(array_keys(HOME_AREAS),is_array($_POST['visible']??null)?array_filter($_POST['visible'],'is_string'):[])),'slides'=>$_POST['slides']??[]
+        'hidden'=>array_values(array_diff(array_keys(HOME_AREAS),is_array($_POST['visible']??null)?array_filter($_POST['visible'],'is_string'):[])),'slides'=>$slides,'photos'=>$photos
     ]);
+}
+function bunHomePostedImage(array $entry): string {
+    $url=bunHomeText($entry['url']??$entry['image']??'',500,'Tautan foto');
+    if($url!=='')return $url;
+    $asset=bunHomeText($entry['asset']??'',30,'Foto unggahan');
+    if($asset!==''&&!bunHomeMediaId($asset))throw new DomainException('Foto unggahan tidak valid.');
+    return $asset;
 }
 function bunHomeAction(string $action,int $staffId,int $sessionRev): never {
     $returnTo='/admin/?tab=pengaturan&area=beranda';
     try{
         $cfg=bunHomeFromForm();
         if($action==='home-preview'){
+            bunHomeVerifyMedia($cfg);
             $data=bunHomePublicData($cfg,true);
             header('X-Frame-Options: SAMEORIGIN');
             header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
@@ -32,6 +53,8 @@ function bunHomeAction(string $action,int $staffId,int $sessionRev): never {
         $goLive=$action==='home-publish';
         $out=query('UPDATE bun_home_settings SET draft=?, published=IF(?,?,published), revision=revision+1, updated_at=UTC_TIMESTAMP() WHERE id=1 AND revision=?',[$json,(int)$goLive,$json,(int)$expected]);
         if($out->rowCount()!==1)throw new DomainException('Pengaturan sudah berubah di tab lain. Muat data terbaru dan ulangi.');
+        $media=bunHomeVerifyMedia($cfg);
+        if($goLive)bunHomePublishMedia($media);
         bunAudit($staffId,$goLive?'Terbitkan pengaturan beranda':'Simpan draf beranda');
         db()->commit();
         $_SESSION['flash']=$goLive?'Pengaturan beranda sudah tayang.':'Draf disimpan. Beranda publik belum berubah.';

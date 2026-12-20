@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/home-settings-media.php';
 
 const HOME_AREAS=[
     'banners'=>'Slider sorotan','categories'=>'Pintasan kategori','kisah'=>'Bacaan Inspiratif',
@@ -8,6 +9,7 @@ const HOME_AREAS=[
     'cerita'=>'Doa-doa Orang Baik','syarat'=>'Ajakan Donasi'
 ];
 const HOME_DEFAULT_PROGRAMS=['seribu-rupiah-untuk-lahirnya-seribu-ulama','zakat-maal'];
+const HOME_MAX_SLIDES=8;
 const HOME_SLIDES=[
     ['Hadiah Quran','Hadiahkan Al-Qur’an','Bantu sediakan mushaf Al-Qur’an.'],
     ['Pendidikan Santri','Mencetak 1.000 Ulama','Dukung pendidikan calon ulama.'],
@@ -18,7 +20,8 @@ const HOME_SLIDES=[
 function bunHomeDefault(): array {
     return [
         'opening'=>'Portal Donasi','article_mode'=>'auto','articles'=>[],'programs'=>HOME_DEFAULT_PROGRAMS,'hidden'=>[],
-        'slides'=>array_map(static fn($a)=>['label'=>$a[0],'title'=>$a[1],'caption'=>$a[2],'image'=>'','program'=>''], HOME_SLIDES)
+        'slides'=>array_map(static fn($a,$i)=>['label'=>$a[0],'title'=>$a[1],'caption'=>$a[2],'image'=>'','program'=>'','preset'=>$i], HOME_SLIDES,array_keys(HOME_SLIDES)),
+        'photos'=>['opening'=>'','csr'=>'']
     ];
 }
 function bunHomeText(mixed $v,int $max,string $label,bool $required=false): string {
@@ -31,7 +34,7 @@ function bunHomeText(mixed $v,int $max,string $label,bool $required=false): stri
 }
 function bunHomeImage(mixed $v,string $label): string {
     $url=bunHomeText($v,500,$label);
-    if($url!==''&&!validCover($url))throw new DomainException("$label harus berupa tautan HTTPS langsung.");
+    if($url!==''&&!bunHomeMediaId($url)&&!validCover($url))throw new DomainException("$label harus berupa tautan HTTPS langsung.");
     return $url;
 }
 function bunHomeSlugs(mixed $values,int $limit): array {
@@ -51,18 +54,26 @@ function bunHomeNormalize(array $input): array {
     $cfg['articles']=bunHomeSlugs($input['articles']??[],8);
     $cfg['programs']=array_key_exists('programs',$input)?bunHomeSlugs($input['programs'],6):HOME_DEFAULT_PROGRAMS;
     $cfg['hidden']=array_values(array_intersect(array_keys(HOME_AREAS),is_array($input['hidden']??null)?array_filter($input['hidden'],'is_string'):[]));
-    foreach(HOME_SLIDES as $i=>$default){
-        $slide=$input['slides'][$i]??null;if(!is_array($slide))continue;
-        $program=$slide['program']??'';
-        if(!is_string($program)||($program!==''&&!bunProgramSlug($program)))throw new DomainException('Tujuan slide tidak valid.');
-        $cfg['slides'][$i]=[
-            'label'=>bunHomeText($slide['label']??'',36,'Label slide'),
-            'title'=>bunHomeText($slide['title']??'',70,'Judul slide',true),
-            'caption'=>bunHomeText($slide['caption']??'',135,'Ringkasan slide'),
-            'image'=>bunHomeImage($slide['image']??'','Gambar slide'),
-            'program'=>$program
-        ];
+    if(array_key_exists('slides',$input)){
+        if(!is_array($input['slides'])||count($input['slides'])>HOME_MAX_SLIDES)throw new DomainException('Maksimal '.HOME_MAX_SLIDES.' slide.');
+        $cfg['slides']=[];
+        foreach(array_values($input['slides']) as $i=>$slide){
+            if(!is_array($slide))throw new DomainException('Format slide tidak valid.');
+            $program=$slide['program']??'';
+            if(!is_string($program)||($program!==''&&!bunProgramSlug($program)))throw new DomainException('Tujuan slide tidak valid.');
+            $preset=filter_var($slide['preset']??($i<count(HOME_SLIDES)?$i:-1),FILTER_VALIDATE_INT);
+            if($preset===false||$preset < -1||$preset>=count(HOME_SLIDES))throw new DomainException('Gambar bawaan slide tidak valid.');
+            $cfg['slides'][]=[
+                'label'=>bunHomeText($slide['label']??'',36,'Label slide'),
+                'title'=>bunHomeText($slide['title']??'',70,'Judul slide',true),
+                'caption'=>bunHomeText($slide['caption']??'',135,'Ringkasan slide'),
+                'image'=>bunHomeImage($slide['image']??'','Foto slide'),
+                'program'=>$program,'preset'=>$preset
+            ];
+        }
     }
+    $photos=is_array($input['photos']??null)?$input['photos']:[];
+    foreach($cfg['photos'] as $key=>$unused)$cfg['photos'][$key]=bunHomeImage($photos[$key]??'','Foto beranda');
     return $cfg;
 }
 function bunHomeDecode(?string $json): array {
@@ -98,9 +109,13 @@ function bunHomePublicData(array $cfg,bool $preview=false): array {
         array_slice(array_values(array_filter($am,static fn($v)=>(bool)$v['on_home'])),0,8);
     $articles=array_map(static fn($v)=>['slug'=>$v['slug'],'title'=>$v['title'],'cover_url'=>$v['cover_url']],$articles);
     $slides=$cfg['slides'];
-    foreach($slides as &$slide)if($slide['program']!==''&&!isset($pm[$slide['program']]))$slide['program']='-';
+    foreach($slides as &$slide){
+        if($slide['program']!==''&&!isset($pm[$slide['program']]))$slide['program']='-';
+        $slide['image']=bunHomeMediaSource($slide['image'],$preview);
+    }
     unset($slide);
-    return ['opening'=>$cfg['opening'],'slides'=>$slides,'hidden'=>$cfg['hidden'],'programs'=>$programs,'articles'=>$articles,'articleManual'=>$cfg['article_mode']==='manual','preview'=>$preview];
+    $photos=array_map(static fn($photo)=>bunHomeMediaSource($photo,$preview),$cfg['photos']);
+    return ['opening'=>$cfg['opening'],'slides'=>$slides,'photos'=>$photos,'hidden'=>$cfg['hidden'],'programs'=>$programs,'articles'=>$articles,'articleManual'=>$cfg['article_mode']==='manual','preview'=>$preview];
 }
 function bunHomeRender(?array $data): never {
     $html=file_get_contents('/var/www/html/v3/index.html');
