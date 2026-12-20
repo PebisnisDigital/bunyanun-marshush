@@ -71,3 +71,11 @@ CREATE TABLE IF NOT EXISTS bun_seo_cache (
  payload MEDIUMTEXT NOT NULL, updated_at DATETIME NOT NULL,
  PRIMARY KEY(revision,cache_id), INDEX (updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bun_donation_usage (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ amount BIGINT UNSIGNED NOT NULL CHECK (amount>0),
+ used_at DATETIME NOT NULL,
+ reference VARCHAR(100) NOT NULL UNIQUE,
+ INDEX (used_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

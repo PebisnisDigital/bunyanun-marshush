@@ -41,8 +41,13 @@ function slugify(string $value): string {
   $plain=iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$value);
   return trim(substr(preg_replace('/[^a-z0-9]+/','-',strtolower(is_string($plain)?$plain:'')),0,115),'-')?:'artikel';
 }
-function uuidValid(string $id): bool {return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iD',$id);}
 function money(int|string $v):string {return 'Rp '.number_format((int)$v,0,',','.');}
+function donationDate(string $utc): string {
+    $date=(new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Jakarta'));
+    $days=[1=>'Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+    $months=[1=>'Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    return $days[(int)$date->format('N')].', '.$date->format('j').' '.$months[(int)$date->format('n')].' '.$date->format('Y');
+}
 function chars(string $str): int {return preg_match_all('/./us',$str)?:0;}
 $authorized=!empty($_SESSION['admin']);
 $err='';$blocked=false;
@@ -78,13 +83,6 @@ try {
       $_SESSION=[]; session_regenerate_id(true);session_destroy();
       setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
       header('Location: /admin/',true,303);exit;
-   } elseif($action==='donation-review'){
-      $id=field('id');$status=field('status');$ref=strtoupper(field('reference'));
-      if(!uuidValid($id)||!in_array($status,['verified','rejected'],true))flash('Data pemeriksaan tidak valid.');
-      if($status==='verified' && (field('checked')!=='yes'||!preg_match('/^[A-Z0-9.\/_-]{4,100}$/D',$ref))) flash('Cocokkan mutasi dan masukkan referensi bank yang valid.');
-      try{$p=query("UPDATE bun_donations SET status=?,settlement_ref=?,reviewed_at=UTC_TIMESTAMP() WHERE id=? AND status='pending'",[$status,$status==='verified'?$ref:null,$id]);}
-      catch(PDOException $e){if((int)($e->errorInfo[1]??0)===1062)flash('Referensi transaksi sudah digunakan.');throw $e;}
-      flash($p->rowCount()?'Status transaksi diperbarui.':'Donasi sudah diproses atau tidak ditemukan.');
    } elseif($action==='article-seo'){
       $slug=field('slug')?:bunSlug(field('title'));
       $p=['title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$slug,'seo_title'=>field('seo_title'),'cover'=>field('has_cover')==='yes','cover_alt'=>field('cover_alt'),'focus_keyword'=>field('focus_keyword'),'host'=>$host,'formatted'=>field('format_article')==='yes'];
@@ -158,12 +156,12 @@ try {
    } else {http_response_code(400);exit('Aksi tidak tersedia.');}
  }
  if($authorized&&$tab==='donasi'){
-    $filter=is_string($_GET['status']??null)&&in_array($_GET['status'],['pending','verified','rejected'],true)?$_GET['status']:'all';
-    $page=max(1,min(100000,(int)($_GET['p']??1)));$offset=($page-1)*30;
-    $statusWhere=$filter==='all'?'':'WHERE status=?';$b=$filter==='all'?[]:[$filter];
-    $rows=query("SELECT * FROM bun_donations $statusWhere ORDER BY created_at DESC,id DESC LIMIT 30 OFFSET $offset",$b)->fetchAll();
-    $matched=(int)query("SELECT COUNT(*) FROM bun_donations $statusWhere",$b)->fetchColumn();
-    $totals=query("SELECT COUNT(*) AS total, COALESCE(SUM(status='pending'),0) AS pending, COALESCE(SUM(CASE WHEN status='verified' THEN amount ELSE 0 END),0) AS verified_amount FROM bun_donations")->fetch();
+    $totals=query("SELECT COUNT(*) AS total, COALESCE(SUM(amount),0) AS received FROM bun_donations WHERE status='verified'")->fetch();
+    $usage=query('SELECT SUM(amount) AS used FROM bun_donation_usage')->fetch();
+    $matched=(int)$totals['total'];$perPage=25;$lastPage=max(1,(int)ceil($matched/$perPage));
+    $rawPage=$_GET['p']??'1';$page=is_string($rawPage)&&ctype_digit($rawPage)?max(1,min($lastPage,(int)$rawPage)):1;
+    $offset=($page-1)*$perPage;
+    $rows=query("SELECT payer,email,whatsapp,created_at,amount FROM bun_donations WHERE status='verified' ORDER BY created_at DESC,id DESC LIMIT $perPage OFFSET $offset")->fetchAll();
  }
  if($authorized&&$tab==='artikel'){
     $list=query('SELECT a.id,a.slug,a.title,a.on_home,a.published_at,a.updated_at,m.category,m.seo_score FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id ORDER BY a.updated_at DESC,a.id DESC LIMIT 100')->fetchAll();
@@ -188,9 +186,8 @@ try {
     }
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
-$labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'];
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=7"><script src="/admin/setup.js" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=8"><script src="/admin/setup.js" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
@@ -207,15 +204,27 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
-<section class="stats"><div><small>Total transaksi</small><strong><?=esc($totals['total'])?></strong></div><div><small>Menunggu verifikasi</small><strong><?=esc($totals['pending'])?></strong></div><div><small>Nominal terverifikasi</small><strong><?=esc(money($totals['verified_amount']))?></strong></div></section>
-<section class="panel"><h2>Transaksi Donasi</h2>
-<p>Verifikasi hanya setelah dana benar-benar masuk dan nominalnya cocok di mutasi rekening. Rekening publik dan pembayaran tidak diatur dari sini.</p>
-<form class="filters" method="get"><input type="hidden" name="tab" value="donasi"><label>Status<select name="status"><?php foreach(['all'=>'Semua']+$labels as $k=>$title):?><option value="<?=$k?>" <?=$k===$filter?'selected':''?>><?=esc($title)?></option><?php endforeach;?></select></label><button class="secondary">Tampilkan</button></form>
-<?php if(!$rows):?><p class="empty">Belum ada transaksi pada filter ini.</p><?php endif;?>
-<?php foreach($rows as $r):?><article class="record"><div><h3><?=esc(money($r['amount']))?> · <?=esc($r['payer'])?></h3><p><?=esc($labels[$r['status']]??$r['status'])?> · <?=esc($r['method']==='qris'?'QRIS':'Transfer')?> · <?=esc(timeWib($r['created_at']))?></p><p><?=esc($r['email'])?> · <?=esc($r['whatsapp'])?></p><code><?=esc($r['id'])?></code><?php if($r['settlement_ref']):?><p>Referensi: <?=esc($r['settlement_ref'])?></p><?php endif;?></div>
-<?php if($r['status']==='pending'):?><details><summary>Periksa transaksi</summary><form method="post" action="/admin/?tab=donasi"><?php csrf();?><input type="hidden" name="action" value="donation-review"><input type="hidden" name="id" value="<?=esc($r['id'])?>"><label>Referensi mutasi<input name="reference" maxlength="100"></label><label class="check"><input type="checkbox" name="checked" value="yes"> Dana masuk dan nominal cocok</label><div class="actions"><button name="status" value="verified">Verifikasi</button><button class="secondary" name="status" value="rejected">Tolak konfirmasi</button></div></form></details><?php endif;?>
-</article><?php endforeach;?>
-<div class="actions"><?php if($page>1): ?><a href="?tab=donasi&amp;status=<?=esc($filter)?>&amp;p=<?=$page-1?>">Sebelumnya</a><?php endif; ?><?php if($offset+30<$matched): ?><a href="?tab=donasi&amp;status=<?=esc($filter)?>&amp;p=<?=$page+1?>">Berikutnya</a><?php endif; ?></div>
+<section class="stats report-stats" aria-label="Ringkasan laporan donasi">
+  <div><small>Total donasi masuk</small><strong><?=esc(money($totals['received']))?></strong><small><?=esc(number_format($matched,0,',','.'))?> transaksi terkonfirmasi</small></div>
+  <div><small>Donasi yang digunakan</small><strong class="<?=isset($usage['used'])?'':'report-unrecorded'?>"><?=isset($usage['used'])?esc(money($usage['used'])):'Belum tercatat'?></strong><?php if(!isset($usage['used'])):?><small>Belum ada data penggunaan dana.</small><?php endif;?></div>
+</section>
+<section class="panel"><h2 id="donation-table-title">Daftar transaksi donasi</h2>
+<p>Hanya donasi yang sudah terkonfirmasi masuk. Hari dan tanggal dalam WIB.</p>
+<?php if(!$rows):?><p class="empty">Belum ada donasi masuk yang terkonfirmasi.</p><?php else: ?>
+<p class="report-scroll-note" id="donation-scroll-note">Geser tabel ke samping untuk melihat seluruh kolom.</p>
+<div class="report-table-wrap" tabindex="0" role="region" aria-labelledby="donation-table-title" aria-describedby="donation-scroll-note">
+<table class="report-table">
+<thead><tr><th scope="col">No.</th><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">WhatsApp</th><th scope="col">Hari dan tanggal</th><th scope="col">Jumlah donasi</th></tr></thead>
+<tbody><?php foreach($rows as $i=>$r):?><tr>
+<td><?=esc($offset+$i+1)?></td><th scope="row"><?=esc($r['payer'])?></th><td><?=esc($r['email']?:'—')?></td><td><?=esc($r['whatsapp']?:'—')?></td><td><?=esc(donationDate($r['created_at']))?></td><td><?=esc(money($r['amount']))?></td>
+</tr><?php endforeach;?></tbody></table>
+</div>
+<nav class="actions report-pagination" aria-label="Halaman transaksi">
+<span class="muted"><?=esc($offset+1)?>–<?=esc($offset+count($rows))?> dari <?=esc($matched)?> transaksi</span>
+<?php if($page>1): ?><a href="?tab=donasi&amp;p=<?=$page-1?>" rel="prev">Sebelumnya</a><?php endif; ?>
+<?php if($page<$lastPage): ?><a href="?tab=donasi&amp;p=<?=$page+1?>" rel="next">Berikutnya</a><?php endif; ?>
+</nav>
+<?php endif; ?>
 </section>
 <?php elseif($tab==='artikel'):?>
 <div class="editor-stack"><section class="panel"><h2><?= !empty($edit['id'])?'Edit artikel':'Tulis artikel baru' ?></h2>
