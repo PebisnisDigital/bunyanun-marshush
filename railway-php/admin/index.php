@@ -3,7 +3,7 @@ declare(strict_types=1);
 require '/opt/bunyanun/database.php';
 require '/opt/bunyanun/content-common.php';
 header('Cache-Control: no-store, private');
-header('Referrer-Policy: no-referrer');
+header('Referrer-Policy: same-origin');
 header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 $host=setting('BUN_ADMIN_HOST');
