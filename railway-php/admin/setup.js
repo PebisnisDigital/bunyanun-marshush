@@ -63,6 +63,7 @@ for(const b of document.querySelectorAll('[data-copy-invite]'))b.addEventListene
          '',
          'Setelah masuk, ganti sandi sementara dengan sandi pribadi. Sandi sementara berlaku 48 jam.',
          'Panduan: '+(guide[data.role]||'Buka menu yang tersedia sesuai peran akun.'),
+         'Tutorial admin: '+new URL('/tutorial',data.login).href,
          'Kalau ada kendala saat masuk, kabari saya ya.'
        ].join('\n');
        result.hidden=false;tell('Akun aktif untuk '+data.email+'. Salin chat sebelum menutup halaman.');

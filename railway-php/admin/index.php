@@ -66,7 +66,7 @@ $staffId=$authorized?(int)($_SESSION['staff_id']??0):0;
 $staff=null;$role='';$allowedTabs=[];$firstLogin=false;
 $inviteMode=($_GET['invite']??null)==='1'||($_POST['action']??null)==='staff-activate';
 $err='';$blocked=false;
-$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan','program'],true)?$_GET['tab']:'donasi';
+$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin','pengaturan','program','tutorial'],true)?$_GET['tab']:'donasi';
 $teamSettings=$tab==='admin'||($tab==='pengaturan'&&($_GET['area']??null)==='tim');
 $homeSettings=$tab==='pengaturan'&&($_GET['area']??null)==='beranda';
 if($tab==='admin')$tab='pengaturan';
@@ -80,7 +80,7 @@ try {
        $authorized=false;$_SESSION=[];session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(32));
        $err='Akses akun berubah. Silakan masuk lagi.';
     }else{
-       $role=$staffId>0?$staff['role']:'superadmin';$allowedTabs=bunRoleTabs($role);
+       $role=$staffId>0?$staff['role']:'superadmin';$allowedTabs=[...bunRoleTabs($role),'tutorial'];
        $firstLogin=!empty($staff['first_login']);
        if($firstLogin&&!empty($staff['temp_expired'])){
            $_SESSION=[];session_regenerate_id(true);
@@ -134,6 +134,9 @@ try {
            if(!empty($auth['temp_expired']))flash('Sandi sementara sudah kedaluwarsa. Minta sandi baru ke Superadmin.','akun');
            $id=$isOwner?0:(int)$auth['id'];bunAudit($id,'Masuk panel admin');
            signedIn((int)$auth['auth_revision'],$id);
+           if($tab==='tutorial'&&empty($auth['first_login'])){
+              $_SESSION['flash']='Berhasil masuk.';header('Location: /tutorial',true,303);exit;
+           }
            flash('Berhasil masuk.',$isOwner?'donasi':(!empty($auth['first_login'])?'akun':bunRoleTabs($auth['role'])[0]));
         }
         $err='Email atau sandi tidak valid.';
@@ -370,14 +373,14 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=17"><script src="/admin/setup.js?v=3" defer></script>
-</head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Akses saya</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=18"><script src="/admin/setup.js?v=4" defer></script>
+</head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><?php if($authorized&&!$blocked&&!$firstLogin):?><a href="/tutorial" class="site-link" <?=$tab==='tutorial'?'aria-current="page"':''?>>Tutorial</a><?php elseif($authorized&&!$blocked):?><a href="/admin/?tab=akun#sandi" class="site-link">Ganti sandi</a><?php else:?><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a><?php endif;?></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
 <?php elseif(!$authorized):?>
 <section class="panel auth"><p class="eyebrow">Panel pengurus</p><h1><?= $inviteMode?'Aktifkan akun admin':($setupReady?'Buat akses admin':'Masuk admin') ?></h1>
 <?php if($err||$flash):?><p class="error" role="alert"><?=esc($err?:$flash)?></p><?php endif;?>
-<form method="post" action="/admin/<?=$inviteMode?'?invite=1':''?>"><?php csrf(); ?><input type="hidden" name="action" value="<?=$inviteMode?'staff-activate':($setupReady?'setup':'login')?>">
+<form method="post" action="<?=$inviteMode?'/admin/?invite=1':($tab==='tutorial'?'/tutorial':'/admin/') ?>"><?php csrf(); ?><input type="hidden" name="action" value="<?=$inviteMode?'staff-activate':($setupReady?'setup':'login')?>">
 <?php if($inviteMode):?><p>Buat sandi Anda. Setelah aktif, masuk memakai email yang didaftarkan Superadmin.</p><label>Kode undangan<input id="invite-code" name="invite_code" type="password" maxlength="64" autocomplete="off" required></label><?php elseif(!$setupReady):?><label>Email admin <small>(akun tim; akun pemilik boleh dikosongkan)</small><input name="login_email" type="email" autocomplete="username" maxlength="254" value="<?=esc(field('login_email'))?>"></label><?php endif;?>
 <?= $setupReady&&!$inviteMode?'<p>Pakai tautan sekali pakai dan buat sandi pengurus.</p><label>Kode penyiapan<input id="setup-code" type="password" name="setup_code" autocomplete="off" required maxlength="80"></label>':'' ?>
 <label>Sandi <input name="password" type="password" required maxlength="72" <?= ($setupReady||$inviteMode)?'minlength="6" autocomplete="new-password"':'autocomplete="current-password"' ?>></label>
@@ -385,7 +388,7 @@ try {
 <?php if($setupReady||$inviteMode):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
 <button><?=$inviteMode?'Aktifkan akun':($setupReady?'Buat akses':'Masuk')?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','program'=>'Program','pengaturan'=>'Pengaturan'][$tab])?></h1></header>
+<header class="page-heading"><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun saya','program'=>'Program','pengaturan'=>'Pengaturan','tutorial'=>'Tutorial'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -501,6 +504,8 @@ try {
   <a href="/admin/?tab=pengaturan&amp;area=beranda" <?=$homeSettings?'aria-current="page"':''?>>Beranda</a>
 </nav>
 <?php require $homeSettings?'/opt/bunyanun/home-settings-view.php':($teamSettings?'/opt/bunyanun/admin-team-view.php':'/opt/bunyanun/payment-settings-view.php'); ?>
+<?php elseif($tab==='tutorial'):?>
+<?php require __DIR__.'/tutorial-view.php'; ?>
 <?php elseif($tab==='akun'):?>
 <?php if($firstLogin):?>
 <section class="panel account-panel" id="sandi">
@@ -557,7 +562,7 @@ try {
 <?php endif;endif;endif; ?>
 </main>
 <?php if($authorized&&!$blocked&&!$firstLogin): ?>
-<?php $dockTabs=array_values(array_diff($allowedTabs,['akun'])); ?>
+<?php $dockTabs=array_values(array_diff($allowedTabs,['akun','tutorial'])); ?>
 <nav class="admin-dock" aria-label="Menu admin" data-items="<?=count($dockTabs)?>">
 <?php $navItems=['program'=>['Program','panels-top-left'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'pengaturan'=>['Pengaturan','settings']]; ?>
 <?php foreach($navItems as $key=>[$caption,$icon]): if(!in_array($key,$dockTabs,true))continue;$primary=$key==='donasi'&&count($dockTabs)===5; ?>
