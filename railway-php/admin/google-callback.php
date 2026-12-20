@@ -12,7 +12,7 @@ if(($_SERVER['REQUEST_METHOD']??'')!=='GET'){http_response_code(405);exit;}
 $get=fn($k)=>is_string($_GET[$k]??null)?$_GET[$k]:'';
 $state=$get('state');$code=$get('code');$error=$get('error')!==''?'denied':'';
 if(!preg_match('/^[0-9a-f]{64}$/D',$state)||($error===''&&!preg_match('/^[\x21-\x7e]{1,1800}$/D',$code))){http_response_code(400);exit('Sambungan Google tidak valid. Mulai lagi dari Analitik.');}
-?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Selesaikan sambungan Google</title><link rel="stylesheet" href="/admin/style.css?v=7"></head><body>
+?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Selesaikan sambungan Google</title><link rel="stylesheet" href="/admin/style.css?v=13"></head><body>
 <main><section class="panel auth"><p class="eyebrow">Bunyanun Marshush</p><h1>Selesaikan sambungan Google</h1><p>Konfirmasi untuk kembali ke panel pengurus. Jika sesi admin sudah berakhir, masuk dan ulangi sambungan dari Analitik.</p>
 <form action="/admin/?tab=analytics&amp;view=integrasi" method="post">
 <input type="hidden" name="action" value="google-oauth-finish"><input type="hidden" name="state" value="<?=esc($state)?>"><input type="hidden" name="code" value="<?=esc($code)?>"><input type="hidden" name="oauth_error" value="<?=esc($error)?>">
