@@ -125,12 +125,12 @@ try {
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'=>'Ditolak'];
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css"><script src="/admin/setup.js" defer></script>
-</head><body><header class="top"><a href="/admin/" class="brand">Bunyanun <span>Admin</span></a><a href="/">Lihat situs ↗</a></header>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=2"><script src="/admin/setup.js" defer></script>
+</head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
 <main>
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
 <?php elseif(!$authorized):?>
-<section class="panel auth"><h1><?= $setupReady?'Buat akses admin':'Masuk admin' ?></h1>
+<section class="panel auth"><p class="eyebrow">Panel pengurus</p><h1><?= $setupReady?'Buat akses admin':'Masuk admin' ?></h1>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif;?>
 <form method="post" action="/admin/"><?php csrf(); ?><input type="hidden" name="action" value="<?=$setupReady?'setup':'login'?>">
 <?= $setupReady?'<p>Pakai tautan sekali pakai dan buat sandi pengurus.</p><label>Kode penyiapan<input id="setup-code" type="password" name="setup_code" autocomplete="off" required maxlength="80"></label>':'' ?>
@@ -138,7 +138,7 @@ $labels=['pending'=>'Menunggu verifikasi','verified'=>'Terverifikasi','rejected'
 <?php if($setupReady):?><label>Ulangi sandi <input name="confirm" type="password" minlength="14" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
 <button><?=$setupReady?'Buat akses':'Masuk'?></button></form></section>
 <?php else: ?>
-<h1>Admin Bunyanun Marshush</h1>
+<div class="page-heading"><p class="eyebrow">Panel pengurus</p><h1>Admin Bunyanun Marshush</h1></div>
 <nav class="tabs" aria-label="Menu admin"><?php foreach(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analytics & GA4'] as $k=>$v): ?><a href="/admin/?tab=<?=$k?>" <?= $k===$tab?'aria-current="page"':'' ?>><?=esc($v)?></a><?php endforeach; ?>
 <form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar</button></form></nav>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
