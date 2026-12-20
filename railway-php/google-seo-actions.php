@@ -15,10 +15,10 @@ function bunSeoAction(string $action): never {
         if($action==='google-psi-save'){
             $key=field('psi_key');
             if(!preg_match('/^[A-Za-z0-9_-]{20,150}$/D',$key))throw new DomainException('Format API key PageSpeed tidak valid.');
-            bunGoogleWrite(['psi_key'=>bunSeal($key,'psi'),'psi_checked_at'=>null],$rev);flash('API key PageSpeed tersimpan. Jalankan tes untuk memeriksa akses.',$area);
+            bunGoogleWrite(['psi_key'=>bunSeal($key,'psi'),'psi_checked_at'=>null],$rev);bunAudit((int)($_SESSION['staff_id']??0),'Simpan key PageSpeed');flash('API key PageSpeed tersimpan. Jalankan tes untuk memeriksa akses.',$area);
         }
         if($action==='google-psi-remove'){
-            bunGoogleWrite(['psi_key'=>null,'psi_checked_at'=>null],$rev);flash('API key PageSpeed dihapus.',$area);
+            bunGoogleWrite(['psi_key'=>null,'psi_checked_at'=>null],$rev);bunAudit((int)($_SESSION['staff_id']??0),'Hapus key PageSpeed');flash('API key PageSpeed dihapus.',$area);
         }
         if($action==='google-gsc-save'){
             $property=bunProperty(field('property_url'));$id=field('client_id');$secret=field('client_secret');
@@ -28,13 +28,13 @@ function bunSeoAction(string $action): never {
             if(!$saved&&!preg_match('/^[A-Za-z0-9_-]{10,200}$/D',$secret))throw new DomainException('Masukkan Client Secret dari OAuth Client tersebut.');
             bunGoogleWrite(['property_url'=>$property,'client_id'=>$id,'client_secret'=>$saved?:bunSeal($secret,'oauth'),'refresh_token'=>null,'gsc_checked_at'=>null],$rev);
             unset($_SESSION['seo_google']);
-            flash('Konfigurasi tersimpan. Pilih Hubungkan Google untuk memberi izin baca.',$area);
+            bunAudit((int)($_SESSION['staff_id']??0),'Ubah konfigurasi Search Console');flash('Konfigurasi tersimpan. Pilih Hubungkan Google untuk memberi izin baca.',$area);
         }
         if($action==='google-gsc-remove'||$action==='google-gsc-disconnect'){
             $changes=['refresh_token'=>null,'gsc_checked_at'=>null];
             if($action==='google-gsc-remove')$changes+=['property_url'=>null,'client_id'=>null,'client_secret'=>null];
             bunGoogleWrite($changes,$rev);unset($_SESSION['seo_google']);
-            flash($action==='google-gsc-remove'?'Konfigurasi Google dihapus.':'Koneksi lokal diputus. Izin aplikasi juga bisa dicabut di Akun Google.',$area);
+            bunAudit((int)($_SESSION['staff_id']??0),'Putuskan atau hapus integrasi Search Console');flash($action==='google-gsc-remove'?'Konfigurasi Google dihapus.':'Koneksi lokal diputus. Izin aplikasi juga bisa dicabut di Akun Google.',$area);
         }
         if($action==='google-gsc-connect'){
             bunGoogleLimit('connect');
@@ -58,7 +58,7 @@ function bunSeoAction(string $action): never {
             $token=bunGoogleHttp(BUN_GOOGLE_TOKEN,'POST',bunGoogleClient($cfg)+['code'=>$authCode,'code_verifier'=>$pending['verifier'],'redirect_uri'=>bunSeoCallback(),'grant_type'=>'authorization_code'],null,true);
             if(!is_string($token['access_token']??null)||!is_string($token['refresh_token']??null)||!in_array(BUN_GSC_SCOPE,explode(' ',(string)($token['scope']??'')),true))throw new DomainException('Google tidak memberikan izin baca berkelanjutan. Ulangi pemberian izin.');
             bunGoogleCheckProperty($token['access_token'],$cfg['property_url']);
-            bunGoogleWrite(['refresh_token'=>bunSeal($token['refresh_token'],'refresh'),'gsc_checked_at'=>gmdate('Y-m-d H:i:s')],$rev);flash('Search Console terhubung dengan izin baca.',$area);
+            bunGoogleWrite(['refresh_token'=>bunSeal($token['refresh_token'],'refresh'),'gsc_checked_at'=>gmdate('Y-m-d H:i:s')],$rev);bunAudit((int)($_SESSION['staff_id']??0),'Hubungkan Search Console');flash('Search Console terhubung dengan izin baca.',$area);
         }
         if($action==='google-gsc-test'){
             bunGoogleLimit('gsc-test');

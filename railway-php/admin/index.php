@@ -5,6 +5,7 @@ require '/opt/bunyanun/content-common.php';
 require '/opt/bunyanun/article-editor.php';
 require '/opt/bunyanun/google-seo.php';
 require '/opt/bunyanun/google-seo-actions.php';
+require '/opt/bunyanun/admin-team.php';
 header('Cache-Control: no-store, private');
 header('Referrer-Policy: same-origin');
 header('X-Frame-Options: DENY');
@@ -33,9 +34,9 @@ function throttle(string $bucket='setup',int $limit=30,int $window=300): bool {
     query('INSERT INTO bun_auth_limits (bucket,tries,expires_at) VALUES (?,1,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 16 MINUTE)) ON DUPLICATE KEY UPDATE tries=tries+1',[$key]);
     return (int)query('SELECT tries FROM bun_auth_limits WHERE bucket=?',[$key])->fetchColumn()<=$limit;
 }
-function signedIn(int $revision=0): void {
+function signedIn(int $revision=0,int $staffId=0): void {
    session_regenerate_id(true);
-   $_SESSION=['admin'=>true,'admin_rev'=>$revision,'started'=>time(),'seen'=>time(),'csrf'=>bin2hex(random_bytes(32))];
+   $_SESSION=['admin'=>true,'staff_id'=>$staffId,'admin_rev'=>$revision,'started'=>time(),'seen'=>time(),'csrf'=>bin2hex(random_bytes(32))];
 }
 function adminPasswordError(string $value,mixed $confirm): ?string {
     $length=chars($value);
@@ -57,16 +58,24 @@ function donationDate(string $utc): string {
 }
 function chars(string $str): int {return preg_match_all('/./us',$str)?:0;}
 $authorized=!empty($_SESSION['admin']);
+$staffId=$authorized?(int)($_SESSION['staff_id']??0):0;
+$staff=null;$role='';$allowedTabs=[];
+$inviteMode=($_GET['invite']??null)==='1'||($_POST['action']??null)==='staff-activate';
 $err='';$blocked=false;
-$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun'],true)?$_GET['tab']:'donasi';
+$tab=is_string($_GET['tab']??null)&&in_array($_GET['tab'],['donasi','artikel','analytics','akun','admin'],true)?$_GET['tab']:'donasi';
 $flash=$_SESSION['flash']??'';unset($_SESSION['flash']);
 $setupReady=false;
 try {
  if($authorized){
-    $activeRevision=(int)query('SELECT auth_revision FROM bun_admin_profile WHERE id=1')->fetchColumn();
-    if((int)($_SESSION['admin_rev']??0)!==$activeRevision){
+    $staff=$staffId>0?bunStaffById($staffId):null;
+    $activeRevision=$staffId>0?(int)($staff['auth_revision']??-1):(int)query('SELECT auth_revision FROM bun_admin_profile WHERE id=1')->fetchColumn();
+    if((int)($_SESSION['admin_rev']??0)!==$activeRevision||($staffId>0&&(!$staff||!(int)$staff['enabled']||!(int)$staff['activated']))){
        $authorized=false;$_SESSION=[];session_regenerate_id(true);$_SESSION['csrf']=bin2hex(random_bytes(32));
-       $err='Sandi admin baru saja diubah. Masuk lagi.';
+       $err='Akses akun berubah. Silakan masuk lagi.';
+    }else{
+       $role=$staffId>0?$staff['role']:'superadmin';$allowedTabs=bunRoleTabs($role);
+       if(!isset($_GET['tab'])&&$staffId>0)$tab=$allowedTabs[0]??'akun';
+       if(!in_array($tab,$allowedTabs,true)){http_response_code(403);exit('Role Anda tidak memiliki akses ke menu ini.');}
     }
  }
  if(!$authorized||isset($_POST['action'])){
@@ -76,7 +85,13 @@ try {
  if (($_SERVER['REQUEST_METHOD']??'')==='POST'){
    $action=field('action');
    if($action!=='google-oauth-finish')requireCsrf();
-   if ($action==='setup'&&!$authorized){
+   if($authorized&&!bunCanAct($role,$action)){http_response_code(403);exit('Role Anda tidak diizinkan melakukan tindakan ini.');}
+   if($action==='staff-activate'&&!$authorized){
+      if(!throttle('invite',8,900)){http_response_code(429);$err='Terlalu banyak percobaan aktivasi. Coba lagi nanti.';}
+      elseif(($problem=adminPasswordError(pw(),$_POST['confirm']??null))!==null)$err=$problem;
+      elseif(($member=bunActivateStaff(field('invite_code'),pw()))!==null){signedIn($member['auth_revision'],$member['id']);flash('Akun admin sudah aktif.',bunRoleTabs($member['role'])[0]);}
+      else $err='Undangan tidak berlaku, sudah dipakai, atau sudah kedaluwarsa.';
+   } elseif ($action==='setup'&&!$authorized){
       if (!throttle()) {http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi sebentar.';}
       elseif(!$setupReady||!hash_equals(setting('ADMIN_SETUP_HASH'),hash('sha256',field('setup_code')))) $err='Tautan penyiapan tidak berlaku.';
       elseif(($problem=adminPasswordError(pw(),$_POST['confirm']??null))!==null) $err=$problem;
@@ -86,14 +101,25 @@ try {
          signedIn();flash('Akses admin sudah aktif.');
       }
    } elseif($action==='login'&&!$authorized){
-      if(!throttle('login',8,900)){http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi dalam beberapa menit.';}
+      $mail=strtolower(field('login_email'));
+      $loginKey=$mail===''?'owner':substr(hash('sha256',$mail),0,16);
+      if(!throttle('login',15,900)||!throttle('identity-'.$loginKey,6,900)){http_response_code(429);$err='Terlalu banyak percobaan. Coba lagi nanti.';}
       else{
-        $auth=query('SELECT a.password_hash,COALESCE(p.auth_revision,0) AS auth_revision FROM bun_admin a LEFT JOIN bun_admin_profile p ON p.id=a.id WHERE a.id=1')->fetch();
-        if($auth&&strlen(pw())<=72&&password_verify(pw(),$auth['password_hash'])){signedIn((int)$auth['auth_revision']);flash('Berhasil masuk.');}
-        $err='Sandi tidak valid.';
+        $owner=query('SELECT a.password_hash,COALESCE(p.auth_revision,0) AS auth_revision,p.email FROM bun_admin a LEFT JOIN bun_admin_profile p ON p.id=a.id WHERE a.id=1')->fetch();
+        $isOwner=$mail===''||($owner&&is_string($owner['email'])&&strtolower($owner['email'])===$mail);
+        $auth=$isOwner?$owner:query('SELECT id,role,password_hash,auth_revision FROM bun_staff WHERE email=? AND enabled=1',[$mail])->fetch();
+        $hash=$auth['password_hash']??'$2y$10$YS.m9EoGoJo6YUKdg9MOduvXArfgZUzkso7A0Unr.AG.FH3gh34Pa';
+        if(strlen(pw())<=72&&password_verify(pw(),$hash)&&is_string($auth['password_hash']??null)){
+           $id=$isOwner?0:(int)$auth['id'];bunAudit($id,'Masuk panel admin');
+           signedIn((int)$auth['auth_revision'],$id);
+           flash('Berhasil masuk.',$isOwner?'donasi':bunRoleTabs($auth['role'])[0]);
+        }
+        $err='Email atau sandi tidak valid.';
       }
    } elseif(!$authorized) {http_response_code(403);exit('Masuk sebagai admin terlebih dahulu.');}
+   elseif(str_starts_with($action,'team-')){bunStaffAdminAction($action,$staffId,(int)($_SESSION['admin_rev']??0));}
    elseif($action==='logout'){
+      bunAudit($staffId,'Keluar panel admin');
       $_SESSION=[]; session_regenerate_id(true);session_destroy();
       setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
       header('Location: /admin/',true,303);exit;
@@ -101,28 +127,54 @@ try {
       $tab='akun';$name=field('name');$email=field('email');$wa=field('whatsapp');
       $wa=preg_replace('/[\s().-]+/u','',$wa)??'';
       if(chars($name)<2||chars($name)>90||preg_match('/[\x00-\x1f\x7f]/',$name))$err='Isi nama admin, 2–90 karakter.';
-      elseif($email!==''&&(strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL)))$err='Periksa alamat email.';
-      elseif($wa!==''&&!preg_match('/^\+?[0-9]{8,15}$/D',$wa))$err='Masukkan nomor WhatsApp yang valid, misalnya +628123456789.';
+      elseif(($staffId>0||$email!=='')&&(strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL)))$err='Periksa alamat email.';
+      elseif($wa!==''&&!preg_match('/^\+?[0-9]{8,15}$/D',$wa))$err='Masukkan nomor WhatsApp yang valid.';
+      elseif($staffId>0&&strtolower($email)!==($staff['email']??'')&&!throttle('mail-change-'.$staffId,5,900))$err='Terlalu banyak percobaan ganti email. Coba nanti.';
       else {
-         query('INSERT INTO bun_admin_profile (id,display_name,email,whatsapp) VALUES (1,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),email=VALUES(email),whatsapp=VALUES(whatsapp)',[$name,$email?:null,$wa?:null]);
-         flash('Profil admin sudah disimpan.','akun');
+         try {
+           db()->beginTransaction();
+           query('SELECT id FROM bun_admin WHERE id=1 FOR UPDATE')->fetchColumn();
+           $normalized=strtolower($email);$ownerMail=strtolower((string)query('SELECT email FROM bun_admin_profile WHERE id=1')->fetchColumn());
+           if(($staffId>0&&$normalized===$ownerMail)||($email!==''&&query('SELECT id FROM bun_staff WHERE email=? AND id<>?',[$normalized,$staffId])->fetchColumn()))throw new DomainException('Email ini sudah dipakai.');
+           $changedEmail=false;
+           if($staffId>0){
+               $row=query('SELECT email,password_hash FROM bun_staff WHERE id=? FOR UPDATE',[$staffId])->fetch();
+               $changedEmail=$normalized!==$row['email'];
+               if($changedEmail){
+                   $current=is_string($_POST['profile_password']??null)?$_POST['profile_password']:'';
+                   if(strlen($current)>72||!password_verify($current,$row['password_hash']))throw new DomainException('Konfirmasi sandi saat mengganti email masuk.');
+               }
+               query('UPDATE bun_staff SET display_name=?,email=?,whatsapp=?,auth_revision=auth_revision+? WHERE id=?',[$name,$normalized,$wa?:null,(int)$changedEmail,$staffId]);
+               $revision=(int)query('SELECT auth_revision FROM bun_staff WHERE id=?',[$staffId])->fetchColumn();
+           }else query('INSERT INTO bun_admin_profile (id,display_name,email,whatsapp) VALUES (1,?,?,?) ON DUPLICATE KEY UPDATE display_name=VALUES(display_name),email=VALUES(email),whatsapp=VALUES(whatsapp)',[$name,$normalized?:null,$wa?:null]);
+           bunAudit($staffId,'Simpan profil sendiri');
+           db()->commit();
+           if($changedEmail)signedIn($revision,$staffId);
+           flash('Profil admin sudah disimpan.','akun');
+         }catch(DomainException $e){if(db()->inTransaction())db()->rollBack();$err=$e->getMessage();}
+         catch(Throwable $e){if(db()->inTransaction())db()->rollBack();if($e instanceof PDOException&&(int)($e->errorInfo[1]??0)===1062)$err='Email ini sudah dipakai.';else throw $e;}
       }
    } elseif($action==='account-password'){
       $tab='akun';$current=is_string($_POST['current_password']??null)?$_POST['current_password']:'';
       $err=adminPasswordError(pw(),$_POST['confirm']??null)??'';
       if($err===''&&pw()===$current)$err='Gunakan sandi baru yang berbeda dari sandi sekarang.';
-      if($err===''&&!throttle('password-change',5,900)){http_response_code(429);$err='Terlalu banyak percobaan ganti sandi. Coba nanti.';}
+      if($err===''&&!throttle('password-change-'.$staffId,5,900)){http_response_code(429);$err='Terlalu banyak percobaan ganti sandi. Coba nanti.';}
       if($err===''){
           try {
             db()->beginTransaction();
-            $hash=query('SELECT password_hash FROM bun_admin WHERE id=1 FOR UPDATE')->fetchColumn();
+            $hash=$staffId>0?query('SELECT password_hash FROM bun_staff WHERE id=? AND enabled=1 FOR UPDATE',[$staffId])->fetchColumn():query('SELECT password_hash FROM bun_admin WHERE id=1 FOR UPDATE')->fetchColumn();
             if(!is_string($hash)||strlen($current)>72||!password_verify($current,$hash)){db()->rollBack();$err='Sandi lama tidak cocok.';}
             else {
-              query('UPDATE bun_admin SET password_hash=? WHERE id=1',[password_hash(pw(),PASSWORD_DEFAULT)]);
-              query('INSERT INTO bun_admin_profile (id,auth_revision) VALUES (1,1) ON DUPLICATE KEY UPDATE auth_revision=auth_revision+1');
-              $revision=(int)query('SELECT auth_revision FROM bun_admin_profile WHERE id=1')->fetchColumn();
-              db()->commit();
-              signedIn($revision);
+              if($staffId>0){
+                 query('UPDATE bun_staff SET password_hash=?,auth_revision=auth_revision+1 WHERE id=?',[password_hash(pw(),PASSWORD_DEFAULT),$staffId]);
+                 $revision=(int)query('SELECT auth_revision FROM bun_staff WHERE id=?',[$staffId])->fetchColumn();
+              }else{
+                 query('UPDATE bun_admin SET password_hash=? WHERE id=1',[password_hash(pw(),PASSWORD_DEFAULT)]);
+                 query('INSERT INTO bun_admin_profile (id,auth_revision) VALUES (1,1) ON DUPLICATE KEY UPDATE auth_revision=auth_revision+1');
+                 $revision=(int)query('SELECT auth_revision FROM bun_admin_profile WHERE id=1')->fetchColumn();
+              }
+              bunAudit($staffId,'Ganti sandi sendiri');
+              db()->commit();signedIn($revision,$staffId);
               flash('Sandi diganti. Sesi admin lain sudah dikeluarkan.','akun');
             }
           } catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
@@ -181,6 +233,7 @@ try {
             }elseif(!$useSaved||$cover!=='')query('DELETE FROM bun_article_media WHERE article_id=?',[$id]);
             $score=bunSeo(['title'=>$title,'excerpt'=>$excerpt,'body'=>$body,'slug'=>$slug,'seo_title'=>$seoTitle,'cover'=>$target,'cover_alt'=>$alt,'focus_keyword'=>$keyword,'host'=>$host,'formatted'=>$formatted])['score'];
             query('INSERT INTO bun_article_meta (article_id,category,seo_title,focus_keyword,cover_alt,formatted,seo_score) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE category=VALUES(category),seo_title=VALUES(seo_title),focus_keyword=VALUES(focus_keyword),cover_alt=VALUES(cover_alt),formatted=VALUES(formatted),seo_score=VALUES(seo_score)',[$id,$category,$seoTitle,$keyword,$alt,(int)$formatted,$score]);
+            bunAudit($staffId,$now?'Terbitkan artikel':'Simpan artikel sebagai draf',null,'Artikel #'.$id.' · '.$title);
             db()->commit();
             flash($now?'Artikel diterbitkan.':'Draf artikel disimpan.','artikel&edit='.$id);
          }catch(Throwable $e){
@@ -196,6 +249,7 @@ try {
       $enabled=field('enabled')==='yes';$id=strtoupper(field('ga_id'));
       if($id!==''&&!preg_match('/^G-[A-Z0-9]{4,20}$/D',$id))flash('Masukkan Measurement ID GA4 dengan format G-…','analytics');
       query('INSERT INTO bun_analytics_settings (id,enabled,ga_id) VALUES (1,?,?) ON DUPLICATE KEY UPDATE enabled=?,ga_id=?',[(int)$enabled,$id?:null,(int)$enabled,$id?:null]);
+      bunAudit($staffId,'Simpan pengaturan GA4');
       flash('Pengaturan analitik disimpan.','analytics');
    } else {http_response_code(400);exit('Aksi tidak tersedia.');}
  }
@@ -213,12 +267,23 @@ try {
     $edit=$editId>0?query('SELECT a.*,m.category,m.seo_title,m.focus_keyword,m.cover_alt,m.formatted FROM bun_articles a LEFT JOIN bun_article_meta m ON m.article_id=a.id WHERE a.id=?',[$editId])->fetch():[];
     if($err&&field('action')==='article-save') $edit=['id'=>(int)field('id'),'title'=>field('title'),'excerpt'=>field('excerpt'),'body'=>field('body'),'slug'=>$existing['slug']??field('slug'),'cover_url'=>$existing&&$useSaved&&field('cover')===''?$existing['cover_url']:field('cover'),'category'=>field('category'),'seo_title'=>field('seo_title'),'focus_keyword'=>field('focus_keyword'),'cover_alt'=>field('cover_alt'),'formatted'=>field('format_article')==='yes','on_home'=>field('on_home')==='yes','published_at'=>field('publication')==='publish'?true:null];
  }
+ if($authorized&&$tab==='admin'){
+     $adminRows=query('SELECT id,display_name,email,role,enabled,password_hash IS NOT NULL AS activated FROM bun_staff ORDER BY id DESC LIMIT 200')->fetchAll();
+     $ownerProfile=query('SELECT display_name,email FROM bun_admin_profile WHERE id=1')->fetch()?:[];
+     $adminTab=($_GET['view']??null)==='riwayat'?'riwayat':'akun';
+     $today=(new DateTimeImmutable('now',new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+     $picked=is_string($_GET['day']??null)?$_GET['day']:$today;
+     $auditDay=$picked==='semua'?'semua':(bunAuditDay($picked)?$picked:$today);
+     $audit=bunStaffHistory($auditDay,(int)($_GET['p']??1));
+     $inviteLink=$_SESSION['team_invite']??null;unset($_SESSION['team_invite']);
+ }
  if($authorized&&$tab==='akun'){
-     $profile=query('SELECT display_name,email,whatsapp FROM bun_admin_profile WHERE id=1')->fetch()?:[];
+     $profile=$staffId>0?($staff??[]):(query('SELECT display_name,email,whatsapp FROM bun_admin_profile WHERE id=1')->fetch()?:[]);
      if($err&&field('action')==='account-profile')$profile=['display_name'=>field('name'),'email'=>field('email'),'whatsapp'=>field('whatsapp')];
  }
  if($authorized&&$tab==='analytics'){
     $view=is_string($_GET['view']??null)&&in_array($_GET['view'],['ringkasan','seo','integrasi'],true)?$_GET['view']:'ringkasan';
+    if($view==='integrasi'&&$role!=='superadmin'){http_response_code(403);exit('Integrasi Google hanya untuk Superadmin.');}
     if($view==='ringkasan'){
        $aset=analyticsSettings();
        $stats=query('SELECT page, SUM(views) AS total FROM bun_traffic_daily WHERE traffic_day>=DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 HOUR)),INTERVAL 6 DAY) GROUP BY page')->fetchAll();
@@ -235,21 +300,22 @@ try {
  }
 }catch(Throwable $e){http_response_code(503);$blocked=true;error_log('Bunyanun admin unavailable');}
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=9"><script src="/admin/setup.js" defer></script>
+<title>Admin Bunyanun Marshush</title><link rel="icon" type="image/svg+xml" href="/v3/assets/bunyanun-favicon.svg"><link rel="stylesheet" href="/admin/style.css?v=10"><script src="/admin/setup.js?v=2" defer></script>
 </head><body><header class="top"><div class="top-inner"><a href="/admin/" class="brand"><img src="/v3/assets/logo-bunyanun-marshush.jpg" alt="Admin Pesantren Bunyanun Marshush" width="899" height="182"></a><a href="/" class="site-link">Lihat situs <span aria-hidden="true">↗</span></a></div></header>
 <main class="<?=$authorized&&!$blocked?'admin-shell':'auth-shell'?>">
 <?php if($blocked):?><section class="panel"><h1>Admin belum tersedia</h1><p>Coba muat ulang sebentar lagi.</p></section>
 <?php elseif(!$authorized):?>
-<section class="panel auth"><p class="eyebrow">Panel pengurus</p><h1><?= $setupReady?'Buat akses admin':'Masuk admin' ?></h1>
+<section class="panel auth"><p class="eyebrow">Panel pengurus</p><h1><?= $inviteMode?'Aktifkan akun admin':($setupReady?'Buat akses admin':'Masuk admin') ?></h1>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif;?>
-<form method="post" action="/admin/"><?php csrf(); ?><input type="hidden" name="action" value="<?=$setupReady?'setup':'login'?>">
-<?= $setupReady?'<p>Pakai tautan sekali pakai dan buat sandi pengurus.</p><label>Kode penyiapan<input id="setup-code" type="password" name="setup_code" autocomplete="off" required maxlength="80"></label>':'' ?>
-<label>Sandi <input name="password" type="password" required maxlength="72" <?= $setupReady?'minlength="6" autocomplete="new-password"':'autocomplete="current-password"' ?>></label>
-<?php if($setupReady):?><label>Ulangi sandi <input name="confirm" type="password" minlength="6" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
-<?php if($setupReady):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
-<button><?=$setupReady?'Buat akses':'Masuk'?></button></form></section>
+<form method="post" action="/admin/<?=$inviteMode?'?invite=1':''?>"><?php csrf(); ?><input type="hidden" name="action" value="<?=$inviteMode?'staff-activate':($setupReady?'setup':'login')?>">
+<?php if($inviteMode):?><p>Buat sandi Anda. Setelah aktif, masuk memakai email yang didaftarkan Superadmin.</p><label>Kode undangan<input id="invite-code" name="invite_code" type="password" maxlength="64" autocomplete="off" required></label><?php elseif(!$setupReady):?><label>Email admin <small>(akun tim; akun pemilik boleh dikosongkan)</small><input name="login_email" type="email" autocomplete="username" maxlength="254" value="<?=esc(field('login_email'))?>"></label><?php endif;?>
+<?= $setupReady&&!$inviteMode?'<p>Pakai tautan sekali pakai dan buat sandi pengurus.</p><label>Kode penyiapan<input id="setup-code" type="password" name="setup_code" autocomplete="off" required maxlength="80"></label>':'' ?>
+<label>Sandi <input name="password" type="password" required maxlength="72" <?= ($setupReady||$inviteMode)?'minlength="6" autocomplete="new-password"':'autocomplete="current-password"' ?>></label>
+<?php if($setupReady||$inviteMode):?><label>Ulangi sandi <input name="confirm" type="password" minlength="6" maxlength="72" autocomplete="new-password" required></label><?php endif;?>
+<?php if($setupReady||$inviteMode):?><p class="muted account-help">Minimal 6 karakter. Untuk 6–9 karakter, gunakan huruf dan angka atau simbol. Sandi yang lebih panjang lebih baik.</p><?php endif;?>
+<button><?=$inviteMode?'Aktifkan akun':($setupReady?'Buat akses':'Masuk')?></button></form></section>
 <?php else: ?>
-<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun'][$tab])?></h1></header>
+<header class="page-heading"><p class="eyebrow">Panel pengurus</p><h1><?=esc(['donasi'=>'Donasi','artikel'=>'Artikel','analytics'=>'Analitik','akun'=>'Akun','admin'=>'Admin'][$tab])?></h1></header>
 <?php if($flash):?><p class="notice" role="status"><?=esc($flash)?></p><?php endif; ?>
 <?php if($err):?><p class="error" role="alert"><?=esc($err)?></p><?php endif; ?>
 <?php if($tab==='donasi'):?>
@@ -320,13 +386,16 @@ try {
 <?php if(!$list):?><p class="empty">Belum ada artikel. Tulis artikel pertama di formulir.</p><?php endif;?>
 <?php foreach($list as $r):?><article class="record"><h3><?=esc($r['title'])?></h3><p><?= $r['published_at']?($r['on_home']?'Terbit · di beranda':'Terbit · tidak di beranda'):'Draf' ?><?=!empty($r['category'])?' · '.esc($r['category']):''?></p><span class="seo-pill">SEO: <?=isset($r['seo_score'])?esc($r['seo_score']).'/100':'belum dinilai'?></span><div class="actions"><a href="?tab=artikel&amp;edit=<?=esc($r['id'])?>">Edit</a><?php if($r['published_at']):?><a href="/artikel/<?=esc($r['slug'])?>">Lihat artikel</a><?php endif;?></div></article><?php endforeach;?>
 </section></div>
+<?php elseif($tab==='admin'):?>
+<?php require '/opt/bunyanun/admin-team-view.php'; ?>
 <?php elseif($tab==='akun'):?>
 <section class="panel account-panel">
 <h2>Profil admin</h2>
-<p>Nama dan kontak ini hanya tersimpan di panel admin. Email dan WhatsApp bukan untuk masuk.</p>
+<p>Role: <strong><?=esc(BUN_STAFF_ROLES[$role])?></strong>. <?=$staffId>0?'Email digunakan untuk masuk. WhatsApp hanya untuk kontak.':'Untuk akun pemilik, email tetap opsional saat masuk.'?></p>
 <form method="post" action="/admin/?tab=akun"><?php csrf();?>
 <label>Nama<input name="name" autocomplete="name" required minlength="2" maxlength="90" value="<?=esc($profile['display_name']??'')?>"></label>
-<label>Email <small>(opsional)</small><input name="email" type="email" autocomplete="email" maxlength="254" value="<?=esc($profile['email']??'')?>"></label>
+<label>Email <?=$staffId>0?'':'<small>(opsional)</small>'?><input name="email" type="email" autocomplete="email" maxlength="254" <?=$staffId>0?'required':''?> value="<?=esc($profile['email']??'')?>"></label>
+<?php if($staffId>0):?><label>Konfirmasi sandi <small>(hanya jika mengganti email)</small><input name="profile_password" type="password" autocomplete="current-password" maxlength="72"></label><?php endif;?>
 <label>WhatsApp <small>(opsional)</small><input name="whatsapp" type="tel" autocomplete="tel" maxlength="25" placeholder="+628123456789" value="<?=esc($profile['whatsapp']??'')?>"></label>
 <button type="submit" name="action" value="account-profile">Simpan profil</button></form>
 </section>
@@ -348,27 +417,26 @@ try {
 <form method="post" action="/admin/"><?php csrf();?><button class="secondary" name="action" value="logout">Keluar dari admin</button></form>
 </section>
 <?php else:?>
-<nav class="analytics-tabs" aria-label="Menu Analitik"><?php foreach(['ringkasan'=>'Ringkasan & GA4','seo'=>'Dashboard SEO','integrasi'=>'Integrasi Google'] as $k=>$caption):?><a href="/admin/?tab=analytics&amp;view=<?=$k?>" <?=$view===$k?'aria-current="page"':''?>><?=esc($caption)?></a><?php endforeach;?></nav>
+<nav class="analytics-tabs" aria-label="Menu Analitik"><?php foreach((['ringkasan'=>'Ringkasan & GA4','seo'=>'Dashboard SEO']+($role==='superadmin'?['integrasi'=>'Integrasi Google']:[])) as $k=>$caption):?><a href="/admin/?tab=analytics&amp;view=<?=$k?>" <?=$view===$k?'aria-current="page"':''?>><?=esc($caption)?></a><?php endforeach;?></nav>
 <?php if($view!=='ringkasan'): ?>
 <?php require '/opt/bunyanun/google-seo-views.php'; ?>
 <?php else: ?>
 <section class="panel"><h2>Analytics &amp; Google Analytics 4</h2>
 <p>Data internal hanya menghitung tampilan halaman yang menyetujui analitik. Halaman admin dan donasi tidak dilacak.</p>
 <div class="stats"><?php $mapped=array_column($stats,'total','page');foreach(['beranda'=>'Beranda','artikel'=>'Artikel'] as $k=>$label):?><div><small><?=esc($label)?> · 7 hari</small><strong><?=esc($mapped[$k]??0)?></strong></div><?php endforeach;?></div>
-<form method="post" action="/admin/?tab=analytics"><?php csrf();?><input type="hidden" name="action" value="analytics-save">
+<?php if($role==='superadmin'):?><form method="post" action="/admin/?tab=analytics"><?php csrf();?><input type="hidden" name="action" value="analytics-save">
 <label class="check"><input type="checkbox" name="enabled" value="yes" <?=$aset['enabled']?'checked':''?>> Nyalakan analitik setelah persetujuan pengunjung</label>
 <label>Measurement ID GA4 <small>(opsional)</small><input name="ga_id" placeholder="G-XXXXXXXXXX" maxlength="24" value="<?=esc($aset['ga_id']??'')?>"></label>
 <p class="muted">Boleh kosong untuk hitungan internal saja. Laporan Google tersedia di <a href="https://analytics.google.com/" rel="noreferrer">Google Analytics</a>, bukan disalin ke panel ini. Matikan pengukuran formulir dan jangan kirim data pribadi di setelan GA4.</p>
-<button>Simpan pengaturan</button></form></section>
+<button>Simpan pengaturan</button></form><?php else:?><p>Pengaturan GA4 hanya dapat diubah oleh Superadmin.</p><?php endif;?></section>
 <?php endif;endif;endif; ?>
 </main>
 <?php if($authorized&&!$blocked): ?>
-<nav class="admin-dock" aria-label="Menu admin">
-  <a class="dock-item" href="/"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#panels-top-left"></use></svg><span>Beranda</span></a>
-  <a class="dock-item" href="/admin/?tab=artikel" <?=$tab==='artikel'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#newspaper"></use></svg><span>Artikel</span></a>
-  <a class="dock-item dock-primary" href="/admin/?tab=donasi" <?=$tab==='donasi'?'aria-current="page"':''?>><span class="dock-disc"><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#hand-heart"></use></svg></span><span>Donasi</span></a>
-  <a class="dock-item" href="/admin/?tab=analytics" <?=$tab==='analytics'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#list-checks"></use></svg><span>Analitik</span></a>
-  <a class="dock-item" href="/admin/?tab=akun" <?=$tab==='akun'?'aria-current="page"':''?>><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg><span>Akun</span></a>
+<nav class="admin-dock" aria-label="Menu admin" data-items="<?=count($allowedTabs)?>">
+<?php $navItems=['admin'=>['Admin','users'],'artikel'=>['Artikel','newspaper'],'donasi'=>['Donasi','hand-heart'],'analytics'=>['Analitik','list-checks'],'akun'=>['Akun','circle-user-round']]; ?>
+<?php foreach($navItems as $key=>[$caption,$icon]): if(!in_array($key,$allowedTabs,true))continue;$primary=$key==='donasi'&&count($allowedTabs)===5; ?>
+<a class="dock-item<?=$primary?' dock-primary':''?>" href="/admin/?tab=<?=$key?>" <?=$tab===$key?'aria-current="page"':''?>><?=$primary?'<span class="dock-disc">':''?><svg aria-hidden="true" width="24" height="24"><use href="/v3/assets/icons.svg#<?=$icon?>"></use></svg><?=$primary?'</span>':''?><span><?=esc($caption)?></span></a>
+<?php endforeach; ?>
 </nav>
 <?php endif; ?>
 </body></html>

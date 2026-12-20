@@ -88,3 +88,31 @@ CREATE TABLE IF NOT EXISTS bun_admin_profile (
  auth_revision INT UNSIGNED NOT NULL DEFAULT 0,
  FOREIGN KEY (id) REFERENCES bun_admin(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bun_staff (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ display_name VARCHAR(90) NOT NULL,
+ email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL UNIQUE,
+ whatsapp VARCHAR(16) NULL,
+ role ENUM('superadmin','admin','editor','marketing','finance') NOT NULL,
+ enabled TINYINT NOT NULL DEFAULT 1,
+ password_hash VARCHAR(255) CHARACTER SET ascii NULL,
+ auth_revision INT UNSIGNED NOT NULL DEFAULT 0,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bun_staff_invites (
+ staff_id BIGINT UNSIGNED PRIMARY KEY,
+ token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+ expires_at DATETIME NOT NULL,
+ claimed_at DATETIME NULL,
+ FOREIGN KEY(staff_id) REFERENCES bun_staff(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS bun_staff_activity (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ actor_id BIGINT UNSIGNED NOT NULL,
+ action_name VARCHAR(80) NOT NULL,
+ target_id BIGINT UNSIGNED NULL,
+ summary VARCHAR(240) NOT NULL DEFAULT '',
+ happened_at DATETIME NOT NULL,
+ INDEX (happened_at,id), INDEX (actor_id,happened_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

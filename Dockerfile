@@ -6,7 +6,7 @@ COPY railway-php/donations.php /var/www/html/api/donations.php
 COPY railway-php/admin/ /var/www/html/admin/
 COPY railway-php/content.php /var/www/html/api/content.php
 COPY railway-php/article.php /var/www/html/article.php
-COPY railway-php/content-common.php railway-php/article-editor.php railway-php/google-seo*.php /opt/bunyanun/
+COPY railway-php/content-common.php railway-php/article-editor.php railway-php/google-seo*.php railway-php/admin-team*.php /opt/bunyanun/
 COPY railway-php/apache-safe-log.conf /etc/apache2/conf-enabled/bunyanun-safe-log.conf
 RUN sed -i 's/ combined$/ bunyanun_no_query/' /etc/apache2/sites-available/000-default.conf
 COPY railway-php/article-media.php /var/www/html/article-media.php

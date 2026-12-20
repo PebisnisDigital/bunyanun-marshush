@@ -38,43 +38,43 @@
 $formatSeoNumber=fn($v,$dec=0)=>$v===null?'—':number_format((float)$v,$dec,',','.');
 $metricMarkup=function(?array $values)use($formatSeoNumber){foreach(['clicks'=>'Klik','impressions'=>'Tayangan','ctr'=>'CTR','position'=>'Posisi rata-rata'] as $key=>$label){$v=$values[$key]??null;?><div><small><?=esc($label)?></small><strong><?=esc($formatSeoNumber($v,in_array($key,['ctr','position'],true)?2:0))?><?=$key==='ctr'&&$v!==null?'%':''?></strong></div><?php }};
 $psiMarkup=function(int $id)use($seoCache){foreach(['mobile'=>'HP','desktop'=>'Desktop'] as $m=>$label){$result=$seoCache['psi:'.$id.':'.$m]??null;if(!$result)continue;$d=$result['data'];?><div class="seo-info"><strong><?=esc($label)?> · Performa <?=esc($d['performance']??'—')?>/100 · SEO teknis <?=esc($d['seo']??'—')?>/100</strong><small class="seo-meta">LCP <?=esc($d['lcp']??'—')?> · CLS <?=esc($d['cls']??'—')?> · TBT <?=esc($d['tbt']??'—')?> · <?=esc(timeWib($result['time']))?></small></div><?php }};
-$psiForm=function(int $id)use($gPsi){if(!$gPsi)return;?><form method="post" action="/admin/?tab=analytics&amp;view=seo"><?php csrf();?><input type="hidden" name="article_id" value="<?=$id?>"><label>Perangkat<select name="strategy"><option value="mobile">HP</option><option value="desktop">Desktop</option></select></label><button class="secondary" name="action" value="google-psi-run">Uji PageSpeed</button></form><?php };
+$psiForm=function(int $id)use($gPsi,$role){if(!$gPsi||$role!=='superadmin')return;?><form method="post" action="/admin/?tab=analytics&amp;view=seo"><?php csrf();?><input type="hidden" name="article_id" value="<?=$id?>"><label>Perangkat<select name="strategy"><option value="mobile">HP</option><option value="desktop">Desktop</option></select></label><button class="secondary" name="action" value="google-psi-run">Uji PageSpeed</button></form><?php };
 ?>
 <section class="panel">
-<div class="seo-section-title"><h2>Dashboard SEO</h2><a href="/admin/?tab=artikel">Kelola artikel</a></div>
+<div class="seo-section-title"><h2>Dashboard SEO</h2><?php if(in_array('artikel',$allowedTabs,true)):?><a href="/admin/?tab=artikel">Kelola artikel</a><?php endif;?></div>
 <p>Ringkasan kualitas konten, performa pencarian, dan pemeriksaan teknis.</p>
 <div class="seo-grid"><?php foreach(['total'=>'Total artikel','published'=>'Terbit','on_home'=>'Tayang di beranda','average'=>'Rata-rata SEO'] as $k=>$v):?><div><small><?=esc($v)?></small><strong><?=esc($seoTotals[$k]??'—')?><?=$k==='average'&&isset($seoTotals[$k])?'/100':''?></strong></div><?php endforeach;?></div>
 </section>
 <section class="panel">
 <div class="seo-section-title"><h2>Performa Google Search</h2><span class="seo-pill"><?=$gConnected?'Terhubung':'Belum terhubung'?></span></div>
-<?php if(!$gConnected):?><p>Hubungkan Search Console untuk melihat klik, tayangan, CTR, dan posisi. <a href="/admin/?tab=analytics&amp;view=integrasi">Buka Integrasi Google</a>.</p><?php endif;?>
+<?php if(!$gConnected):?><p>Hubungkan Search Console untuk melihat klik, tayangan, CTR, dan posisi. <?php if($role==='superadmin'):?><a href="/admin/?tab=analytics&amp;view=integrasi">Buka Integrasi Google</a><?php else:?>Minta Superadmin menghubungkan akun Google.<?php endif;?>.</p><?php endif;?>
 <form class="seo-tool-actions" method="get" action="/admin/"><input type="hidden" name="tab" value="analytics"><input type="hidden" name="view" value="seo">
 <label>Periode<select name="days"><?php foreach([7,28,90] as $n):?><option value="<?=$n?>" <?=$days===$n?'selected':''?>><?=$n?> hari</option><?php endforeach;?></select></label><button class="secondary">Tampilkan</button></form>
 <p class="seo-meta"><?=esc($dates['startDate'])?> hingga <?=esc($dates['endDate'])?> · data final dari Google.</p>
 <div class="seo-grid"><?php $metricMarkup($range['data']['total']??null);?></div>
 <?php if($range):?><p class="seo-meta">Diperbarui: <?=esc(timeWib($range['time']))?></p><?php endif;?>
-<?php if($gConnected):?><form method="post" action="/admin/?tab=analytics&amp;view=seo"><?php csrf();?><input type="hidden" name="days" value="<?=$days?>"><button name="action" value="google-gsc-refresh">Ambil data Search Console</button></form><?php endif;?>
+<?php if($gConnected&&$role==='superadmin'):?><form method="post" action="/admin/?tab=analytics&amp;view=seo"><?php csrf();?><input type="hidden" name="days" value="<?=$days?>"><button name="action" value="google-gsc-refresh">Ambil data Search Console</button></form><?php endif;?>
 </section>
 <section class="panel" id="uji-pagespeed">
 <h2>PageSpeed beranda</h2>
 <?php $psiMarkup(0);?><div class="seo-tool-actions"><?php $psiForm(0);?></div>
-<?php if(!$gPsi):?><p>Tambahkan API key di <a href="/admin/?tab=analytics&amp;view=integrasi">Integrasi Google</a> untuk menjalankan audit HP atau desktop.</p><?php endif;?>
+<?php if(!$gPsi):?><p><?php if($role==='superadmin'):?>Tambahkan API key di <a href="/admin/?tab=analytics&amp;view=integrasi">Integrasi Google</a> untuk menjalankan audit HP atau desktop.<?php else:?>Audit PageSpeed tersedia setelah Superadmin menyambungkan Google.<?php endif;?></p><?php endif;?>
 </section>
 <section class="panel">
 <h2>SEO per artikel</h2>
 <p class="seo-meta">Menampilkan hingga 50 artikel terakhir. Inspeksi membaca kondisi yang diketahui Google, bukan permintaan pengindeksan.</p>
-<?php if(!$seoRows):?><p class="empty">Belum ada artikel. <a href="/admin/?tab=artikel">Tulis artikel pertama</a>.</p><?php endif;?>
+<?php if(!$seoRows):?><p class="empty">Belum ada artikel.<?php if(in_array('artikel',$allowedTabs,true)):?> <a href="/admin/?tab=artikel">Tulis artikel pertama</a>.<?php endif;?></p><?php endif;?>
 <?php foreach($seoRows as $row): $id=(int)$row['id'];$u=bunSeoOrigin().'/artikel/'.$row['slug'];$inspect=$seoCache['index:'.$id]??null; ?>
 <article class="record" id="article-seo-<?=$id?>">
 <h3><?=esc($row['title'])?></h3>
 <p><span class="seo-pill">Konten SEO <?=isset($row['seo_score'])?esc($row['seo_score']).'/100':'belum dinilai'?></span> · <?=$row['published_at']?'Terbit':'Draf'?></p>
-<p><a href="/admin/?tab=artikel&amp;edit=<?=$id?>">Edit artikel</a><?php if($row['published_at']):?> · <a href="/artikel/<?=esc($row['slug'])?>">Lihat artikel</a><?php endif;?></p>
+<p><?php if(in_array('artikel',$allowedTabs,true)):?><a href="/admin/?tab=artikel&amp;edit=<?=$id?>">Edit artikel</a> <?php endif;?><?php if($row['published_at']):?><a href="/artikel/<?=esc($row['slug'])?>">Lihat artikel</a><?php endif;?></p>
 <?php if($row['published_at']): ?>
 <details><summary>Performa, indeks &amp; PageSpeed</summary>
 <div class="seo-grid"><?php $metricMarkup($range['data']['pages'][$u]??null);?></div>
 <?php if($inspect):$ds=$inspect['data'];?><div class="seo-info"><strong><?=esc($ds['coverageState']??$ds['verdict']??'Status belum tersedia')?></strong><small class="seo-meta">Indeks: <?=esc($ds['indexingState']??'—')?> · terakhir diperiksa <?=esc(timeWib($inspect['time']))?></small><?php if(!empty($ds['googleCanonical'])):?><small class="seo-meta">Canonical Google: <?=esc($ds['googleCanonical'])?></small><?php endif;?></div><?php else:?><p class="seo-meta">Belum ada hasil inspeksi indeks.</p><?php endif;?>
 <?php $psiMarkup($id);?>
-<div class="seo-tool-actions"><?php if($gConnected):?><form method="post" action="/admin/?tab=analytics&amp;view=seo"><?php csrf();?><input type="hidden" name="article_id" value="<?=$id?>"><button class="secondary" name="action" value="google-gsc-inspect">Periksa indeks</button></form><?php endif;?><?php $psiForm($id);?></div>
+<div class="seo-tool-actions"><?php if($gConnected&&$role==='superadmin'):?><form method="post" action="/admin/?tab=analytics&amp;view=seo"><?php csrf();?><input type="hidden" name="article_id" value="<?=$id?>"><button class="secondary" name="action" value="google-gsc-inspect">Periksa indeks</button></form><?php endif;?><?php $psiForm($id);?></div>
 </details><?php endif;?>
 </article><?php endforeach;?>
 </section>
