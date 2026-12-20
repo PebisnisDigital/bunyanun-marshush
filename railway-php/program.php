@@ -138,7 +138,7 @@ $statusLabels=['semua'=>'Semua program','aktif'=>'Masih dibuka','tanpa-batas'=>'
  <a href="/kalkulator-zakat/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#list-checks"></use></svg>Kalkulator</a>
  <a class="dock-main" href="/donasi/"><span><svg aria-hidden="true"><use href="/v3/assets/icons.svg#hand-heart"></use></svg></span>Donasi</a>
  <a href="/artikel/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#newspaper"></use></svg>Artikel</a>
- <a href="/bm/"><svg aria-hidden="true"><use href="/v3/assets/icons.svg#circle-user-round"></use></svg>Profil</a>
+ <a href="/tentang/"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5m0-8h.01"></path></svg>Tentang</a>
 </nav>
 <?php elseif($program&&!$unavailable):?>
 <footer class="program-action" aria-label="Aksi program">

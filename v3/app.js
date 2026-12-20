@@ -30,7 +30,7 @@ Object.assign(descriptions,{
  'Dukungan CSR':'Hubungi pengurus untuk membahas dukungan perusahaan bagi pendidikan Islam dan dakwah.',
  'Cara Berdonasi':'Pilih program dan baca tujuan serta penggunaan dananya. Jika pembayaran tersedia, buka formulir program, isi nominal dan data diri, lalu ikuti petunjuk pembayaran.',
  'Doa-doa Orang Baik':'Bagian doa dari program donasi dapat dilihat di situs resmi.',
- 'Profil Pesantren':'Bunyanun Marshush mengajak masyarakat mendukung pendidikan Islam dan dakwah. Pengurus berlokasi di Hegarmanah, Paratag, Kecamatan Cilengkrang, Kabupaten Bandung.',
+ 'Tentang Bunyanun Marshush':'Bunyanun Marshush mengajak masyarakat mendukung pendidikan Islam dan dakwah. Pengurus berlokasi di Hegarmanah, Paratag, Kecamatan Cilengkrang, Kabupaten Bandung.',
  'Kontak Pengurus':'WhatsApp: 0821-1500-319. Instagram: @pesantrenagro.'
 });
 const campaignTitles=new Set([...choices.slice(0,6).map(c=>c[0]),'Zakat Maal','Wakaf Sarana Ibadah','Wakaf Pembangunan Asrama Yatim']);
@@ -51,7 +51,7 @@ const catalog=[
 ];
 const topics=new Map();
 for(const group of catalog)for(const t of group.items)if(!topics.has(slug(t)))topics.set(slug(t), {t,group,desc:descriptions[t]});
-for(const t of ['Profil Pesantren','Kontak Pengurus'])topics.set(slug(t),{t,desc:descriptions[t]});
+for(const t of ['Tentang Bunyanun Marshush','Kontak Pengurus'])topics.set(slug(t),{t,desc:descriptions[t]});
 const byGroup=key=>catalog.find(x=>x.key===key);
 const toGroup=key=>({program:'/program/',artikel:'/artikel/',zakat:'/kategori/zakat/'}[key]||`#jelajah/${key}`);
 const categoryLinks=['/campaign/zakat-maal/','/campaign/seribu-rupiah-untuk-lahirnya-seribu-ulama/',...choices.slice(2,6).map(c=>detail(c[0])),toGroup('zakat'),toGroup('program')];
@@ -178,7 +178,7 @@ $('video').addEventListener('click',event=>{
  frame.focus({preventScroll:true});
 });
 $('drawer-links').innerHTML=[
- ['Beranda','#beranda'],['Program Donasi',toGroup('program')],['Artikel',toGroup('artikel')],['Kalkulator Zakat',CALCULATOR],['Donasi',DONATION_URL],['Profil Pesantren','/bm/'],['Kontak Pengurus',detail('Kontak Pengurus')]
+ ['Beranda','#beranda'],['Program Donasi',toGroup('program')],['Artikel',toGroup('artikel')],['Kalkulator Zakat',CALCULATOR],['Donasi',DONATION_URL],['Tentang Bunyanun Marshush','/tentang/'],['Kontak Pengurus',detail('Kontak Pengurus')]
 ].map(([t,u])=>`<a href="${u}">${t}</a>`).join('');
 
 let raf=0;
@@ -231,7 +231,7 @@ const actionsFor=t=>{
  if(t==='Zakat Maal')return `<a class="view-action" href="${CALCULATOR}">Buka Kalkulator Zakat</a>`;
  const localCampaign={'Hadiah Quran':'zakat-maal','Mencetak 1.000 Ulama':'seribu-rupiah-untuk-lahirnya-seribu-ulama'}[t];
  if(localCampaign)return `<a class="view-action" href="/campaign/${localCampaign}/">Buka Halaman Program</a>`;
- if(t==='Profil Pesantren')return '<a class="view-action" href="/bm/">Buka Profil Pesantren</a>';
+ if(t==='Tentang Bunyanun Marshush')return '<a class="view-action" href="/tentang/">Buka Tentang Bunyanun Marshush</a>';
  if(campaignTitles.has(t))return '<a class="view-action" href="/program/">Lihat Daftar Program</a>';
  if(t==='Cara Berdonasi')return `<a class="view-action" href="${DONATION_URL}">Buka Formulir Donasi</a>`;
  return '';

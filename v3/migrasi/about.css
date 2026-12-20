@@ -1,0 +1,26 @@
+.about-page{background:#eef3ed;color:#23362e}
+.about-main{padding:14px 16px 38px}
+.about-back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-size:.87rem}
+.about-main section{margin:0 0 24px}
+.about-main p{margin:0 0 10px}
+.about-main p:last-child{margin-bottom:0}
+.about-main h2{font-size:1.28rem;margin:0 0 9px}
+.about-kicker{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
+.about-hero{overflow:hidden;border-radius:17px;background:#063b2b;color:#f6f8f3}
+.about-hero-copy{padding:22px clamp(16px,5vw,25px) 23px}
+.about-hero .about-kicker{color:#d0e1ad}
+.about-hero h1{color:#fff;font-size:clamp(1.65rem,6.5vw,2.15rem);line-height:1.16;letter-spacing:-.035em;margin:7px 0 13px;text-wrap:balance}
+.about-hero figure{margin:0;position:relative}
+.about-hero img{display:block;width:100%;aspect-ratio:16/8.3;object-fit:cover;border-radius:0}
+.about-hero figcaption{font-size:.67rem;position:absolute;bottom:7px;right:8px;border-radius:4px;background:#063b2be8;color:white;padding:3px 6px}
+.about-section{padding:0 3px}
+.about-vision,.about-invite{padding:17px clamp(15px,4vw,20px);border:1px solid #dce5db;border-radius:13px;background:#f0f4e7}
+.about-vision strong{color:#005636}
+.about-note{font-size:.79rem;color:#4c6055}
+.about-mission{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.about-mission li{border-left:3px solid #909a36;background:#f6f8f3;border-radius:0 9px 9px 0;padding:11px 13px}
+.about-mission h3{margin:0 0 4px;font-size:.95rem}
+.about-mission p{font-size:.88rem}
+.about-invite .about-kicker{color:#42684e}
+.about-invite .about-cta{margin-top:5px;text-decoration:none;min-height:44px}
+.about-cta span{padding-left:7px}
